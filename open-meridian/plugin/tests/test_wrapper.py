@@ -122,6 +122,21 @@ def test_with_the_entitlement_withdrawn_the_panels_get_the_refusal_not_empty_dat
         assert "not entitled to any dataset" in said["refused"]
 
 
+def test_with_no_dataset_entitled_a_lookup_that_finds_nothing_says_what_is_missing() -> None:
+    """With no data plugin entitled, the master holds no pair to watch or
+    chart, so the picker, the watchlist and the chart have no price to refuse:
+    the lookup says what is missing, and its tool says the same."""
+    pat, _ = client(Sidecar(entitled=False), read={"ACC-A"})
+    said = body(pat.get("/api/lookup", "read", q="XYZ/ABC"))
+    assert said["found"] is None
+    assert "not entitled to any dataset" in said["missing"]
+    tool = pat.call_tool("read_instrument", {"query": "XYZ/ABC"}, level="read").data
+    assert tool["found"] == [] and tool["missing"] == said["missing"]
+    entitled, _ = client(read={"ACC-A"})
+    assert body(entitled.get("/api/lookup", "read", q="XYZ/ABC"))["missing"] == ""
+    assert entitled.call_tool("read_instrument", {"query": "XYZ/ABC"}, level="read").data["missing"] == ""
+
+
 def test_the_desk_is_served_under_open_and_view_and_refused_under_manage_or_nothing() -> None:
     pat, _ = client(read={"ACC-A"})
     for level in ("read", "write"):

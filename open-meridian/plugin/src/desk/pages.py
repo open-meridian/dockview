@@ -195,7 +195,8 @@ class Desk(meridian.Pages):
             return _json({"rows": [asdict(h) for h in held]})
         if route == "lookup":
             found = await self.book.lookup(q.get("q", ""))
-            return _json({"found": asdict(found) if found else None})
+            missing = "" if found else await self.book.entitlement_refusal()
+            return _json({"found": asdict(found) if found else None, "missing": missing})
         base, quote = q.get("base", ""), q.get("quote", "")
         if not base:
             return _json({"error": "name an instrument: base, and quote for a pair"}, 400)
@@ -322,6 +323,9 @@ class LookupRead:
     """The instrument the picker points at for what was asked: none or one."""
 
     found: list[Pair] = field(default_factory=list)
+    #: Where nothing is found and the plugin reads no dataset, why: with no
+    #: data plugin entitled, the master may hold no pair to watch or chart.
+    missing: str = ""
 
 
 @dataclass(frozen=True)
@@ -425,8 +429,10 @@ async def read_instrument(request: meridian.Request) -> meridian.Response:
     asked = request.params.query if request.params is not None else ""
     found = await pages.book.lookup(asked)
     listed = [found] if found else []
+    missing = "" if found else await pages.book.entitlement_refusal()
     columns = [("label", "Asked"), ("base", "Instrument"), ("quote", "Quote"), ("description", "Description")]
-    return _read("Instrument", LookupRead(found=listed), columns, _rows(listed), f"No instrument for {asked!r}.")
+    empty = f"No instrument for {asked!r}." + (f" {missing}" if missing else "")
+    return _read("Instrument", LookupRead(found=listed, missing=missing), columns, _rows(listed), empty)
 
 
 @pages.route(f"{TOOLS}/latest-price", levels=READ_LEVELS, params=PairAsked, answers=LatestRead, name="read_latest_price")

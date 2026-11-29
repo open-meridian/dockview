@@ -4,7 +4,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { read, pairQuery } from './api';
 import type { Holding, Latest, Pair, Row } from './api';
-import { pick, unwatch, useDesk } from './store';
+import { pick, sayMissing, unwatch, useDesk } from './store';
 import { ChartView } from './chart';
 
 /** Calls `fn` now and every `seconds` while the panel is shown. */
@@ -223,7 +223,7 @@ function Quote({ pair, active }: { pair: Pair; active: boolean }) {
 }
 
 export function Watchlist() {
-  const { watched, picked } = useDesk();
+  const { watched, picked, missing } = useDesk();
   return (
     <section className="panel" data-panel="watchlist">
       <header className="panel-head">
@@ -231,7 +231,7 @@ export function Watchlist() {
         <span className="muted">Latest price, polled</span>
       </header>
       {watched.length === 0 ? (
-        <Empty text="Pick an instrument to watch it." />
+        <Empty text={missing || 'Pick an instrument to watch it.'} />
       ) : (
         <div className="table-wrap">
           <table className="grid">
@@ -257,10 +257,10 @@ export function Watchlist() {
 }
 
 export function Chart() {
-  const { picked } = useDesk();
+  const { picked, missing } = useDesk();
   return (
     <section className="panel" data-panel="chart">
-      {picked ? <ChartView pair={picked} /> : <Empty text="Pick an instrument to chart it." />}
+      {picked ? <ChartView pair={picked} /> : <Empty text={missing || 'Pick an instrument to chart it.'} />}
     </section>
   );
 }
@@ -273,13 +273,15 @@ export function Picker() {
   const look = async (query: string) => {
     if (!query.trim()) return;
     setSaid('Looking it up…');
-    const answer = await read<{ found: Pair | null }>('lookup', { q: query });
+    const answer = await read<{ found: Pair | null; missing?: string }>('lookup', { q: query });
     if (answer.refused || answer.error) {
       setSaid(answer.refused ?? answer.error ?? '');
       return;
     }
     if (!answer.found) {
-      setSaid(`The deployment's master holds nothing for ${query.trim()}.`);
+      const missing = answer.missing ?? '';
+      setSaid(`The deployment's master holds nothing for ${query.trim()}.${missing ? ` ${missing}` : ''}`);
+      sayMissing(missing);
       return;
     }
     setSaid('');
