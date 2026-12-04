@@ -11,5 +11,5 @@ agent follows to stand the integration up:
    [meridian-docs](https://github.com/open-meridian/meridian-docs) and follow its
    `.claude/skills/update-setup-page/SKILL.md` for this repository, at the release's branch. It
    opens a draft pull request in meridian-docs.
-2. Link that pull request from the release's pull request. The release is approved only with it.
+2. Link that pull request from the release's pull request.
 3. Once the release has merged, the docs pull request is merged too.
