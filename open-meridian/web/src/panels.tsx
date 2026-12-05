@@ -4,8 +4,9 @@
 import { useEffect, useRef, useState } from 'react';
 import { read, pairQuery } from './api';
 import type { Holding, Latest, Pair, Row } from './api';
-import { pick, sayMissing, unwatch, useDesk } from './store';
+import { open, pick, sayMissing, unwatch, useDesk, watch } from './store';
 import { ChartView } from './chart';
+import { dayAndClock } from './when';
 
 /** Calls `fn` now and every `seconds` while the panel is shown. */
 function usePoll(fn: () => Promise<void> | void, seconds: number, deps: unknown[]): void {
@@ -179,6 +180,20 @@ export function Positions() {
   );
 }
 
+/** Looks a code, a pair, a FIGI, an ISIN, a ticker or an ID up in the
+ * deployment's master, for the picker and the watchlist's add field alike:
+ * the pair found, or what to say instead. */
+async function lookUp(query: string): Promise<{ found?: Pair; said: string }> {
+  const answer = await read<{ found: Pair | null; missing?: string }>('lookup', { q: query });
+  if (answer.refused || answer.error) return { said: answer.refused ?? answer.error ?? '' };
+  if (!answer.found) {
+    const missing = answer.missing ?? '';
+    sayMissing(missing);
+    return { said: `The deployment's master holds nothing for ${query.trim()}.${missing ? ` ${missing}` : ''}` };
+  }
+  return { found: answer.found, said: '' };
+}
+
 function Quote({ pair, active }: { pair: Pair; active: boolean }) {
   const [latest, setLatest] = useState<Latest | null>(null);
   const [problem, setProblem] = useState('');
@@ -193,6 +208,18 @@ function Quote({ pair, active }: { pair: Pair; active: boolean }) {
   );
   return (
     <tr data-pair={pair.label} className={active ? 'active' : ''}>
+      <td className="remove">
+        <button
+          type="button"
+          className="ghost"
+          data-action="unwatch"
+          aria-label={`Stop watching ${pair.label}`}
+          title={`Stop watching ${pair.label}`}
+          onClick={() => unwatch(pair.label)}
+        >
+          ×
+        </button>
+      </td>
       <td>
         <button type="button" className="link" onClick={() => pick(pair)}>
           {pair.label}
@@ -205,43 +232,81 @@ function Quote({ pair, active }: { pair: Pair; active: boolean }) {
       ) : latest && latest.price ? (
         <>
           <td className="num price">{latest.price}</td>
-          <td className="time">{latest.at}</td>
-          <td className="muted">{latest.dataset}</td>
+          <td className="time" data-at={latest.at} title={latest.at}>
+            {dayAndClock(latest.at ?? '')}
+          </td>
+          <td className="muted dataset">{latest.dataset}</td>
         </>
       ) : (
         <td colSpan={3} className="muted">
           {latest ? 'The lake holds no price for it yet.' : ''}
         </td>
       )}
-      <td>
-        <button type="button" className="ghost" aria-label={`Stop watching ${pair.label}`} onClick={() => unwatch(pair.label)}>
-          ×
-        </button>
-      </td>
     </tr>
   );
 }
 
 export function Watchlist() {
   const { watched, picked, missing } = useDesk();
+  const [asked, setAsked] = useState('');
+  const [said, setSaid] = useState('');
+
+  const add = async (query: string) => {
+    if (!query.trim()) return;
+    setSaid('Looking it up…');
+    const { found, said: why } = await lookUp(query);
+    setSaid(why);
+    if (found) {
+      watch(found);
+      setAsked('');
+    }
+  };
+
   return (
     <section className="panel" data-panel="watchlist">
       <header className="panel-head">
         <span>Watchlist</span>
         <span className="muted">Latest price, polled</span>
+        <form
+          className="watch-add"
+          onSubmit={(e) => {
+            e.preventDefault();
+            void add(asked);
+          }}
+        >
+          <label htmlFor="watch-add" className="hidden-label">
+            Add to the watchlist
+          </label>
+          <input
+            id="watch-add"
+            name="watch-add"
+            value={asked}
+            placeholder="Add: EUR/USD, a code, a FIGI, an ISIN or an ID"
+            onChange={(e) => setAsked(e.target.value)}
+            autoComplete="off"
+          />
+          <button type="submit">Add</button>
+        </form>
       </header>
+      {said && (
+        <p className="muted said" role="status" data-said>
+          {said}
+        </p>
+      )}
       {watched.length === 0 ? (
-        <Empty text={missing || 'Pick an instrument to watch it.'} />
+        <Empty text={missing || 'Add an instrument above, or pick one, to watch it.'} />
       ) : (
         <div className="table-wrap">
           <table className="grid">
             <thead>
               <tr>
+                <th>
+                  <span className="hidden-label">Remove</span>
+                </th>
                 <th>Instrument</th>
                 <th className="num">Price</th>
-                <th>Time</th>
+                <th>Time (UTC)</th>
                 <th>Dataset</th>
-                <th />
               </tr>
             </thead>
             <tbody>
@@ -270,27 +335,17 @@ export function Picker() {
   const [said, setSaid] = useState('');
   const { picked } = useDesk();
 
-  const look = async (query: string) => {
+  const look = async (query: string, opening = false) => {
     if (!query.trim()) return;
     setSaid('Looking it up…');
-    const answer = await read<{ found: Pair | null; missing?: string }>('lookup', { q: query });
-    if (answer.refused || answer.error) {
-      setSaid(answer.refused ?? answer.error ?? '');
-      return;
-    }
-    if (!answer.found) {
-      const missing = answer.missing ?? '';
-      setSaid(`The deployment's master holds nothing for ${query.trim()}.${missing ? ` ${missing}` : ''}`);
-      sayMissing(missing);
-      return;
-    }
-    setSaid('');
-    pick(answer.found);
+    const { found, said: why } = await lookUp(query);
+    setSaid(why);
+    if (found) (opening ? open : pick)(found);
   };
 
   useEffect(() => {
     // The desk opens on a pair, so its panels show something at once.
-    if (!picked) void look('EUR/USD');
+    if (!picked) void look('EUR/USD', true);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 

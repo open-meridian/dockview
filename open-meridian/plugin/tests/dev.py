@@ -1,7 +1,8 @@
 """The wrapper on this machine, against the stand-in sidecar, for a browser:
 every request is given the `Meridian-Caller` header a sidecar would forward,
 for Pat in a session at View (DESK_LEVEL to say otherwise) reading account
-ACC-A (DESK_ACCOUNTS, comma-separated). For the browser check; never a way
+ACC-A (DESK_ACCOUNTS, comma-separated), the latest prices from truefx:daily
+(DESK_LATEST_DATASET to name another). For the browser check; never a way
 to run the plugin.
 
     DESK_WEB=<built front end> python tests/dev.py [port]
@@ -27,7 +28,10 @@ from desk.pages import pages, use  # noqa: E402
 
 def main() -> None:
     port = int(sys.argv[1]) if len(sys.argv) > 1 else 8765
-    sidecar = Sidecar(entitled=os.environ.get("DESK_ENTITLED", "1") == "1")
+    sidecar = Sidecar(
+        entitled=os.environ.get("DESK_ENTITLED", "1") == "1",
+        latest_dataset=os.environ.get("DESK_LATEST_DATASET", "truefx:daily"),
+    )
     use(sidecar.bind(Book()))
     pages.web = Path(os.environ["DESK_WEB"])
     accounts = [a for a in os.environ.get("DESK_ACCOUNTS", "ACC-A").split(",") if a]

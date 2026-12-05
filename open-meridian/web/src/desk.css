@@ -246,3 +246,47 @@ td.sell {
   min-width: 0;
   position: relative;
 }
+
+.watch-add {
+  display: flex;
+  flex: 1 1 220px;
+  gap: 6px;
+  min-width: 0;
+  font-weight: 400;
+}
+
+.watch-add input {
+  flex: 1 1 120px;
+  min-width: 0;
+  font: inherit;
+  color: var(--ink);
+  background: var(--page);
+  border: 1px solid var(--line-strong);
+  border-radius: 4px;
+  padding: 2px 6px;
+}
+
+.said {
+  margin: 0;
+  padding: 4px 10px;
+}
+
+/* The remove control leads each row, so the panel's width never hides it. */
+table.grid td.remove {
+  width: 1px;
+  padding-right: 0;
+}
+
+table.grid td.remove button {
+  font-size: 1.1em;
+  line-height: 1;
+}
+
+.hidden-label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

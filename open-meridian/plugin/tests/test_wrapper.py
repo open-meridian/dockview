@@ -55,6 +55,13 @@ def test_two_people_each_see_only_their_own_accounts_rows() -> None:
     assert body(sam.get("/api/me", "read"))["accounts"] == ["ACC-B"]
 
 
+def test_me_names_the_persons_subject_so_the_desk_keeps_their_watchlist_apart() -> None:
+    pat, _ = client(read={"ACC-A"})
+    sam, _ = client(read={"ACC-B"}, who="local|sam", name="Sam Example")
+    assert body(pat.get("/api/me", "read"))["subject"] == "local|pat"
+    assert body(sam.get("/api/me", "read"))["subject"] == "local|sam"
+
+
 def test_a_person_with_no_account_sees_no_row() -> None:
     nobody, _ = client(read=())
     assert body(nobody.get("/api/blotter", "read"))["rows"] == []

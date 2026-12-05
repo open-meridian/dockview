@@ -7,7 +7,11 @@ these tests in the SDK 0.37.1 messages' JSON form: `list_orders.json` a
 `ListOrdersResult` (three orders, their placements and two fills on two
 accounts, ACC-A and ACC-B), `list_positions.json` a `ListPositionsResult`,
 and `list_bars.json` a `ListBarsResult` of thirty made-up daily bars of
-EUR/USD. None is a recording of a market or of anybody's book.
+EUR/USD. None is a recording of a market or of anybody's book. The same
+bars but the last are answered in GBP too, at three quarters of their USD
+figures, and a latest price of EUR in each, so a second pair has a chart of
+its own; `latest_dataset` names another dataset for the latest prices, as a
+deployment whose bars and latest price come from two sources answers.
 """
 
 from __future__ import annotations
@@ -27,6 +31,8 @@ CASH = {"EUR": "INS-EUR", "USD": "INS-USD", "GBP": "INS-GBP"}
 #: The latest price of EUR in USD the stand-in answers, and its time.
 LATEST = "1.1534"
 LATEST_NS = 1_763_654_400_000_000_000  # 2025-11-20T16:00:00Z
+#: The latest price of EUR in GBP the stand-in answers, at the same time.
+LATEST_GBP = "0.8712"
 
 
 def fixture(name: str, message: Any) -> Any:
@@ -50,12 +56,13 @@ class Sidecar(Recorder):
     identity = meridian.Identity("desk", roles=("reporting",))
     grants = meridian.Grants()
 
-    def __init__(self, entitled: bool = True, orders: bool = True) -> None:
+    def __init__(self, entitled: bool = True, orders: bool = True, latest_dataset: str = DATASET) -> None:
         super().__init__("desk")
         #: With the entitlement withdrawn the sidecar lists no dataset, as a
         #: deployment's does, and the lake answers not entitled.
         self.entitled = entitled
         self.orders = orders
+        self.latest_dataset = latest_dataset
         self.read: list[str] = []
         self.asked: list[Any] = []
 
@@ -85,9 +92,10 @@ class Sidecar(Recorder):
         if method == "ListDatasets":
             if not self.entitled:
                 return ops.ListDatasetsResult()
+            held = sorted({DATASET, self.latest_dataset})
             return ops.ListDatasetsResult(
-                datasets=[ops.DatasetRef(dataset=DATASET, vendor="TrueFX")],
-                entitlements=[ops.DatasetEntitlement(dataset=DATASET, allowed=True)],
+                datasets=[ops.DatasetRef(dataset=each, vendor=each.split(":")[0]) for each in held],
+                entitlements=[ops.DatasetEntitlement(dataset=each, allowed=True) for each in held],
             )
         if method == "ResolveIdentifier":
             ident = params.identifiers[0]
@@ -119,13 +127,14 @@ class Sidecar(Recorder):
                     ops.Price(
                         meta=ops.ObservationMeta(
                             subjects=[ops.SubjectRef(entity_id=CASH["EUR"])],
-                            source=ops.Source(dataset=DATASET),
+                            source=ops.Source(dataset=self.latest_dataset),
                             valid_from_ns=LATEST_NS,
                             recorded_at_ns=LATEST_NS + 1_000_000_000,
                         ),
                         kind=ops.PRICE_KIND_CLOSE,
-                        price=ops.Money(amount=wire(LATEST), instrument_id=CASH["USD"]),
+                        price=ops.Money(amount=wire(amount), instrument_id=CASH[quote]),
                     )
+                    for quote, amount in (("USD", LATEST), ("GBP", LATEST_GBP))
                 ]
             )
         if method == "ListBars":
@@ -139,5 +148,15 @@ class Sidecar(Recorder):
                 return ops.ListBarsResult(
                     unanswered=[ops.Unanswered(dataset=DATASET, reason=ops.UNANSWERED_REASON_SOURCE_SILENT)]
                 )
-            return fixture("list_bars.json", ops.ListBarsResult())
+            result = fixture("list_bars.json", ops.ListBarsResult())
+            for bar in list(result.bars)[:-1]:
+                # The same days in GBP, at three quarters of the USD
+                # figures, but the last: EUR/GBP's chart ends a day before
+                # EUR/USD's.
+                copy = result.bars.add()
+                copy.CopyFrom(bar)
+                for side in ("open", "high", "low", "close"):
+                    getattr(copy, side).instrument_id = CASH["GBP"]
+                    getattr(copy, side).amount.low = getattr(copy, side).amount.low * 3 // 4
+            return result
         raise AssertionError(f"the desk read {method}, which no stand-in here answers")

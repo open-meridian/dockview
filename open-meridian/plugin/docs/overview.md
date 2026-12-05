@@ -10,7 +10,8 @@ person only the rows of the accounts they may read on it.
 - Orders, placements and fills in the book, newest first, kept current by
   reading what changed since the last read.
 - Positions in the book.
-- The latest price of the instrument picked, with its time and dataset.
+- The latest price of each instrument watched, with its time and dataset, also
+  drawn as a line on the chart.
 - Bars of that instrument, at each bar length the lake holds.
 - An instrument in the deployment's master, by an identifier.
 

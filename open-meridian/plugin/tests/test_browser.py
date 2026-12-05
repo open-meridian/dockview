@@ -4,7 +4,12 @@ at 375, 582 and 1280 wide with no sideways scroll; the watchlist's price and
 the chart's bars with their times; the picker pointing both at what it
 picks; the blotter cut to the person's account; a panel floated and popped
 out; every request to the page's own origin; with the entitlement
-withdrawn, the refusal in the watchlist and the chart; and every other page
+withdrawn, the refusal in the watchlist and the chart; the watchlist edited
+in its own panel (a pair added by its field and charted when clicked, a pair
+removed by a control always inside the panel at 375 wide) and kept in the
+browser across a reload, per host and person, a blocked storage starting it
+empty; the chart's latest-price line and a header naming both datasets when
+the bars and the latest price differ in source; and every other page
 the plugin draws, the popped-out window and the Datasets tab under Manage,
 at the same three widths with no sideways scroll.
 
@@ -41,7 +46,7 @@ def free_port() -> int:
         return held.getsockname()[1]
 
 
-def serve(entitled: bool = True, level: str = "read"):
+def serve(entitled: bool = True, level: str = "read", latest_dataset: str = "truefx:daily"):
     port = free_port()
     env = dict(
         os.environ,
@@ -49,6 +54,7 @@ def serve(entitled: bool = True, level: str = "read"):
         DESK_ENTITLED="1" if entitled else "0",
         DESK_ACCOUNTS="ACC-A",
         DESK_LEVEL=level,
+        DESK_LATEST_DATASET=latest_dataset,
     )
     process = subprocess.Popen([sys.executable, str(HERE / "dev.py"), str(port)], env=env)
     for _ in range(100):
@@ -124,7 +130,11 @@ def test_watchlist_chart_picker_and_blotter() -> None:
             row = page.locator("[data-panel=watchlist] tr[data-pair='EUR/USD']")
             row.locator(".price").wait_for(timeout=30_000)
             assert row.locator(".price").inner_text() == "1.1534"
-            assert row.locator(".time").inner_text() == "2025-11-20T16:00:00Z"
+            # Its time without the year, which keeps the row on one line; the
+            # whole moment on the cell. And its dataset.
+            assert row.locator(".time").inner_text() == "20 Nov 16:00Z"
+            assert row.locator(".time").get_attribute("data-at") == "2025-11-20T16:00:00Z"
+            assert row.locator(".dataset").inner_text() == "truefx:daily"
             # The chart: bars, the last one's time and close.
             last = page.locator("[data-chart='EUR/USD'] [data-last-bar]")
             assert last.get_attribute("data-last-bar") == "2025-11-19T00:00:00Z"
@@ -248,3 +258,157 @@ def test_the_datasets_tab_under_manage_at_each_width_with_no_sideways_scroll() -
             browser.close()
     finally:
         process.kill()
+
+
+def watched(page) -> list[str]:
+    return page.locator("[data-panel=watchlist] tbody tr[data-pair]").evaluate_all(
+        "rows => rows.map(r => r.dataset.pair)"
+    )
+
+
+def test_a_pair_added_in_the_watchlists_own_field_is_watched_and_charted_when_clicked() -> None:
+    process, base = serve()
+    try:
+        with playwright.sync_playwright() as p:
+            browser = p.chromium.launch()
+            page = browser.new_page(viewport={"width": 1280, "height": 860})
+            page.goto(base + "/")
+            page.locator("[data-panel=watchlist] tr[data-pair='EUR/USD'] .price").wait_for(timeout=30_000)
+            usd = page.locator("[data-chart='EUR/USD'] [data-last-bar]")
+            usd.wait_for(timeout=30_000)
+            assert usd.get_attribute("data-last-bar") == "2025-11-19T00:00:00Z"
+            # What the master holds nothing for is refused as the picker refuses it.
+            page.fill("#watch-add", "XYZ/ABC")
+            page.click("[data-panel=watchlist] .watch-add button[type=submit]")
+            said = page.locator("[data-panel=watchlist] [data-said]")
+            said.filter(has_text="holds nothing for XYZ/ABC").wait_for(timeout=10_000)
+            assert watched(page) == ["EUR/USD"]
+            # Added in the watchlist's own field: watched, priced, not yet charted.
+            page.fill("#watch-add", "EUR/GBP")
+            page.click("[data-panel=watchlist] .watch-add button[type=submit]")
+            gbp = page.locator("[data-panel=watchlist] tr[data-pair='EUR/GBP']")
+            gbp.locator(".price").wait_for(timeout=10_000)
+            assert gbp.locator(".price").inner_text() == "0.8712"
+            assert watched(page) == ["EUR/USD", "EUR/GBP"]
+            assert page.locator("[data-chart='EUR/USD']").count() == 1
+            # Clicked: the chart's header and bars move to it.
+            gbp.locator("button.link").click()
+            moved = page.locator("[data-chart='EUR/GBP'] [data-last-bar='2025-11-18T00:00:00Z']")
+            moved.wait_for(timeout=30_000)
+            assert page.locator("[data-chart='EUR/GBP'] .panel-head").first.inner_text().startswith("EUR/GBP")
+            assert page.locator("[data-panel=watchlist] tr[data-pair='EUR/GBP'].active").count() == 1
+            # And back to the first.
+            page.locator("[data-panel=watchlist] tr[data-pair='EUR/USD'] button.link").click()
+            page.locator("[data-chart='EUR/USD'] [data-last-bar='2025-11-19T00:00:00Z']").wait_for(timeout=30_000)
+            shot(page, "watchlist-added")
+            browser.close()
+    finally:
+        process.kill()
+
+
+def test_the_watchlist_is_kept_in_the_browser_across_a_reload_per_host_and_person() -> None:
+    process, base = serve()
+    try:
+        with playwright.sync_playwright() as p:
+            browser = p.chromium.launch()
+            page = browser.new_page(viewport={"width": 1280, "height": 860})
+            page.goto(base + "/")
+            page.locator("[data-panel=watchlist] tr[data-pair='EUR/USD'] .price").wait_for(timeout=30_000)
+            page.fill("#watch-add", "EUR/GBP")
+            page.click("[data-panel=watchlist] .watch-add button[type=submit]")
+            page.locator("[data-panel=watchlist] tr[data-pair='EUR/GBP']").wait_for(timeout=10_000)
+            page.click("[data-panel=watchlist] tr[data-pair='EUR/USD'] [data-action=unwatch]")
+            assert watched(page) == ["EUR/GBP"]
+            host = base.split("://", 1)[1]
+            kept = page.evaluate("() => Object.keys(localStorage)")
+            assert kept == [f"meridian.desk.watchlist:{host}:local|pat"], kept
+            page.reload()
+            # The opening pair is charted, and not watched again: the list is
+            # the one kept.
+            page.locator("[data-panel=picker] [data-picked='EUR/USD']").wait_for(timeout=30_000)
+            page.locator("[data-panel=watchlist] tr[data-pair='EUR/GBP'] .price").wait_for(timeout=10_000)
+            assert watched(page) == ["EUR/GBP"]
+            browser.close()
+    finally:
+        process.kill()
+
+
+def test_a_blocked_storage_starts_the_watchlist_empty_with_no_error() -> None:
+    process, base = serve()
+    try:
+        with playwright.sync_playwright() as p:
+            browser = p.chromium.launch()
+            context = browser.new_context(viewport={"width": 1280, "height": 860})
+            context.add_init_script(
+                "Object.defineProperty(window, 'localStorage', {get() { throw new DOMException('blocked', 'SecurityError'); }});"
+            )
+            page = context.new_page()
+            errors: list[str] = []
+            page.on("pageerror", lambda e: errors.append(str(e)))
+            page.goto(base + "/")
+            page.locator("[data-chart='EUR/USD'] [data-last-bar]").wait_for(timeout=30_000)
+            assert watched(page) == []
+            assert page.locator("[data-panel=watchlist] .empty").count() == 1
+            assert page.locator("[data-panel=watchlist] .refused").count() == 0
+            # Still edited for the page's life.
+            page.fill("#watch-add", "EUR/GBP")
+            page.click("[data-panel=watchlist] .watch-add button[type=submit]")
+            page.locator("[data-panel=watchlist] tr[data-pair='EUR/GBP']").wait_for(timeout=10_000)
+            assert errors == [], errors
+            browser.close()
+    finally:
+        process.kill()
+
+
+def test_the_remove_control_is_inside_the_watchlist_panel_at_375_wide() -> None:
+    process, base = serve()
+    try:
+        with playwright.sync_playwright() as p:
+            browser = p.chromium.launch()
+            page = browser.new_page(viewport={"width": MINIMUM, "height": 860})
+            page.goto(base + "/")
+            show(page, "watchlist")
+            row = page.locator("[data-panel=watchlist] tr[data-pair='EUR/USD']")
+            row.locator(".price").wait_for(timeout=30_000)
+            panel = page.locator("[data-panel=watchlist]").bounding_box()
+            remove = row.locator("[data-action=unwatch]")
+            assert remove.is_visible()
+            box = remove.bounding_box()
+            assert panel and box
+            assert box["x"] >= panel["x"] and box["x"] + box["width"] <= panel["x"] + panel["width"], (box, panel)
+            assert box["x"] + box["width"] <= MINIMUM, (box, MINIMUM)
+            shot(page, "watchlist-375")
+            remove.click()
+            assert watched(page) == []
+            browser.close()
+    finally:
+        process.kill()
+
+
+def test_the_chart_draws_the_latest_price_and_names_both_datasets_when_they_differ() -> None:
+    for latest, both in (("kraken:daily", True), ("truefx:daily", False)):
+        process, base = serve(latest_dataset=latest)
+        try:
+            with playwright.sync_playwright() as p:
+                browser = p.chromium.launch()
+                page = browser.new_page(viewport={"width": 1280, "height": 860})
+                page.goto(base + "/")
+                chart = page.locator("[data-chart='EUR/USD']")
+                chart.locator("[data-latest-dataset]:not([data-latest-dataset=''])").wait_for(timeout=30_000)
+                said = chart.locator("[data-latest-dataset]")
+                assert said.get_attribute("data-bars-dataset") == "truefx:daily"
+                assert said.get_attribute("data-latest-dataset") == latest
+                assert chart.get_attribute("data-latest-line") == "1.1534"
+                text = said.inner_text()
+                if both:
+                    assert text == "bars: truefx:daily to 19 Nov · latest: kraken:daily 1.1534 at 20 Nov 16:00Z", text
+                else:
+                    assert "kraken" not in text and "truefx:daily" in text and "1.1534" in text, text
+                # The watchlist's row names the latest price's dataset too.
+                row = page.locator("[data-panel=watchlist] tr[data-pair='EUR/USD']")
+                row.locator(".dataset").wait_for(timeout=10_000)
+                assert row.locator(".dataset").inner_text() == latest
+                shot(page, f"chart-latest-{latest.split(':')[0]}")
+                browser.close()
+        finally:
+            process.kill()
