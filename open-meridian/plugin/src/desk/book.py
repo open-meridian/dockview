@@ -353,16 +353,29 @@ class Book(reporting.Role):
             + ": a deployment admin entitles it on Data sources."
         )
 
-    async def instrument_of(self, scheme: str, value: str) -> str:
+    async def instrument_of(self, scheme: str, value: str, source: str = "") -> str:
         found = await self.resolve_identifier(
-            identifiers=[meridian.Identifier(scheme=scheme, value=value)]
+            identifiers=[meridian.Identifier(scheme=scheme, value=value, source=source)]
         )
         return str(found.instrument_id) if found.found else ""
 
+    async def by_symbol(self, word: str) -> str:
+        """The instrument a source the desk reads holds by its own symbol,
+        `symbol:<word>@<instance>`: each instance of the datasets the plugin
+        is entitled to, in name order, the first found."""
+        read = await self.list_datasets()
+        instances = sorted({each.dataset.partition(":")[0] for each in read.entitlements if each.allowed})
+        for instance in instances:
+            instrument = await self.instrument_of("symbol", word, instance)
+            if instrument:
+                return instrument
+        return ""
+
     async def lookup(self, query: str) -> Pair | None:
         """The instrument an identifier names: a pair of ISO 4217 codes
-        (EUR/USD), a code, an instrument's ID, a FIGI, an ISIN or a ticker.
-        The role has no text search over the master."""
+        (EUR/USD), a code, an instrument's ID, a FIGI, an ISIN, a ticker, or
+        a symbol at a source the desk reads. The role has no text search over
+        the master."""
         asked = query.strip().upper()
         pair = re.fullmatch(r"([A-Z]{3})\s*[/ ]?\s*([A-Z]{3})", asked)
         if pair:
@@ -380,7 +393,7 @@ class Book(reporting.Role):
         elif re.fullmatch(r"[A-Z]{3}", asked):
             instrument = await self.instrument_of("iso4217", asked)
         elif asked:
-            instrument = await self.instrument_of("ticker", asked)
+            instrument = await self.instrument_of("ticker", asked) or await self.by_symbol(asked)
         else:
             return None
         if not instrument:

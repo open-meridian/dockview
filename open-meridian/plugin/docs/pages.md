@@ -9,8 +9,9 @@
 Each read the desk shows is also a read tool on the deployment's MCP
 surface, under Open and View as the desk is: `read_blotter` (the blotter,
 and what changed since a previous read), `read_positions`, `read_instrument`
-(the picker), `read_latest_price` (the watchlist), and `read_bar_lengths` and
-`read_bars` (the chart). Each answers what its panel shows, cut to the same
+(the picker: a word is a ticker, or a symbol at a source the desk reads),
+`read_latest_price` (the watchlist), and `read_bar_lengths` and `read_bars`
+(the chart). Each answers what its panel shows, cut to the same
 accounts, and is refused as its panel is. A price is answered as the lake
 records it, as text.
 
