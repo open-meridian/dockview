@@ -2,13 +2,14 @@
 // the read-only panels. Panels dock, tab, float and pop out within the page;
 // the layout lasts while the page is open and is kept nowhere. "Reset layout"
 // puts the default back.
-import { StrictMode, useCallback, useRef } from 'react';
+import { StrictMode, useCallback, useEffect, useRef } from 'react';
 import { createRoot } from 'react-dom/client';
 import { DockviewReact, themeLight } from 'dockview-react';
 import type { DockviewApi, DockviewReadyEvent, IDockviewPanelProps } from 'dockview-react';
 import 'dockview-react/dist/styles/dockview.css';
 import './desk.css';
 import { Blotter, Chart, Picker, Positions, Watchlist } from './panels';
+import { startKeeping } from './store';
 
 const components: Record<string, React.FunctionComponent<IDockviewPanelProps>> = {
   blotter: () => <Blotter />,
@@ -53,6 +54,11 @@ export function defaultLayout(api: DockviewApi): void {
 
 function Desk() {
   const api = useRef<DockviewApi | null>(null);
+
+  // The watchlist kept in this browser for this host and person.
+  useEffect(() => {
+    void startKeeping();
+  }, []);
 
   const onReady = useCallback((event: DockviewReadyEvent) => {
     api.current = event.api;

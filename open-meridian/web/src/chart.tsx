@@ -4,11 +4,17 @@
 // layouts) and its trade tier (with its order hooks). Its corner branding and
 // watermark are off; it is themed from the kit's tokens. It follows its
 // container's size itself.
+//
+// The pair's latest price (the watchlist's read) is drawn as a horizontal
+// line over the bars, labelled with its value, dataset and time; the bars and
+// the latest price are never blended into one series. Where they come from
+// different datasets, the header names both.
 import { useEffect, useRef, useState } from 'react';
 import { createChart, darkTheme, lightTheme } from 'openalgo-charts';
-import type { Chart as Engine, ChartTheme } from 'openalgo-charts';
+import type { Chart as Engine, ChartTheme, PriceLine } from 'openalgo-charts';
 import { read, pairQuery } from './api';
-import type { Bar, Pair } from './api';
+import type { Bar, Latest, Pair } from './api';
+import { day, since } from './when';
 
 /** A kit token's value on the page, or the fallback. */
 function token(name: string, fallback: string, at: Element = document.documentElement): string {
@@ -50,6 +56,26 @@ export async function barsFor(pair: Pair, interval: string): Promise<{ bars?: Ba
   return { bars: answer.bars };
 }
 
+/** The pair's latest price, as the watchlist reads it. */
+export async function latestFor(pair: Pair): Promise<Latest | null> {
+  const answer = await read<{ latest: Latest }>('price', pairQuery(pair));
+  if (answer.refused || answer.error || !answer.latest?.price) return null;
+  return answer.latest;
+}
+
+/** What the header says of the bars and the latest price: both datasets
+ * where they differ, one where they are the same. */
+export function sources(last: Bar | null, latest: Latest | null, now: Date = new Date()): string {
+  const lastTime = last ? new Date(last.time * 1000).toISOString().replace('.000Z', 'Z') : '';
+  const bars = last ? `Last bar ${lastTime}, close ${last.close} (${last.dataset})` : '';
+  if (!latest?.price) return bars;
+  const at = since(latest.at ?? '', now);
+  if (last && latest.dataset !== last.dataset) {
+    return `bars: ${last.dataset} to ${day(lastTime)} · latest: ${latest.dataset} ${latest.price} at ${at}`;
+  }
+  return [bars, `latest ${latest.price} at ${at}`].filter(Boolean).join(' · ');
+}
+
 export function ChartView({ pair }: { pair: Pair }) {
   const holder = useRef<HTMLDivElement>(null);
   const engine = useRef<Engine | null>(null);
@@ -57,12 +83,16 @@ export function ChartView({ pair }: { pair: Pair }) {
   const [interval, setInterval] = useState('');
   const [problem, setProblem] = useState('');
   const [last, setLast] = useState<Bar | null>(null);
+  const [latest, setLatest] = useState<Latest | null>(null);
+  const line = useRef<PriceLine | null>(null);
 
   useEffect(() => {
     let gone = false;
     let again = 0;
     setIntervals(null);
     setProblem('');
+    setLast(null);
+    setLatest(null);
     // Asked again every 30 seconds while no length is held, as the bars are
     // read again: a lake that has just asked a data plugin for them holds
     // them once it answers.
@@ -98,7 +128,29 @@ export function ChartView({ pair }: { pair: Pair }) {
     });
     engine.current = chart;
     const series = chart.addSeries('candlestick');
+    line.current = null;
     let gone = false;
+    // The latest price as its own line, never a point of the bars' series.
+    const draw = (on: Engine, now: Latest | null) => {
+      const price = now?.price ? Number(now.price) : NaN;
+      if (!now || !Number.isFinite(price)) {
+        if (line.current) on.removePrimitive(line.current);
+        line.current = null;
+        return;
+      }
+      const label = `${now.price} · ${now.dataset ?? ''} · ${since(now.at ?? '')}`;
+      if (line.current) {
+        line.current.setOptions({ price, label });
+      } else {
+        line.current = on.addPriceLine({
+          id: 'latest',
+          price,
+          label,
+          color: token('--accent', kitTheme(el).lineColor, el),
+          lineStyle: 'dashed',
+        });
+      }
+    };
     const load = async () => {
       const answer = await barsFor(pair, interval);
       if (gone) return;
@@ -111,6 +163,10 @@ export function ChartView({ pair }: { pair: Pair }) {
       series.setData(bars.map(({ time, open, high, low, close }) => ({ time, open, high, low, close })));
       setLast(bars.at(-1) ?? null);
       chart.fitContent();
+      const now = await latestFor(pair);
+      if (gone) return;
+      setLatest(now);
+      draw(chart, now);
     };
     void load();
     const timer = window.setInterval(load, 30_000);
@@ -119,12 +175,14 @@ export function ChartView({ pair }: { pair: Pair }) {
       window.clearInterval(timer);
       chart.destroy();
       engine.current = null;
+      line.current = null;
     };
   }, [pair.label, interval]);
 
   const lastTime = last ? new Date(last.time * 1000).toISOString().replace('.000Z', 'Z') : '';
+  const drawn = latest?.price && interval && !problem ? latest.price : '';
   return (
-    <div className="chart" data-chart={pair.label}>
+    <div className="chart" data-chart={pair.label} data-latest-line={drawn}>
       <header className="panel-head">
         <span>{pair.label}</span>
         <span className="intervals">
@@ -140,8 +198,13 @@ export function ChartView({ pair }: { pair: Pair }) {
             </button>
           ))}
         </span>
-        <span className="muted" data-last-bar={lastTime}>
-          {last ? `Last bar ${lastTime}, close ${last.close} (${last.dataset})` : ''}
+        <span
+          className="muted"
+          data-last-bar={lastTime}
+          data-bars-dataset={last?.dataset ?? ''}
+          data-latest-dataset={latest?.dataset ?? ''}
+        >
+          {sources(last, latest)}
         </span>
       </header>
       {problem ? (

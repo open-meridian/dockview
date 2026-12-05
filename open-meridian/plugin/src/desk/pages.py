@@ -178,7 +178,11 @@ class Desk(meridian.Pages):
         q = request.query
         caller = request.caller
         if route == "me":
-            return _json({"name": caller.display_name, "accounts": sorted(readable(caller))})
+            # The subject keys the watchlist the desk keeps in the person's
+            # browser: nothing about it is saved in the deployment.
+            return _json(
+                {"name": caller.display_name, "subject": caller.subject, "accounts": sorted(readable(caller))}
+            )
         if route == "blotter":
             since = watermark_of(q.get("since", ""))
             result = await self.book.orders(since)

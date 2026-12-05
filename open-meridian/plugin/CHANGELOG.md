@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- The watchlist has its own field to add an instrument, and a remove control on each row that stays inside the panel at 375 px.
+- The watchlist is kept in the person's browser per deployment host and person, so it is there after a reload; nothing is saved in the deployment, and a blocked storage starts it empty.
+- Each watchlist row shows its price's dataset and time, without the year; clicking a row charts it.
+- The chart draws the pair's latest price as a line labelled with its value, dataset and time, and the header names both datasets when the bars come from another.
+
 ## 0.1.2
 
 - With no dataset entitled, a lookup that finds nothing says what is missing, in the picker, the watchlist and the chart.
