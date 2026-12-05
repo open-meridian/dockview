@@ -33,6 +33,12 @@ LATEST = "1.1534"
 LATEST_NS = 1_763_654_400_000_000_000  # 2025-11-20T16:00:00Z
 #: The latest price of EUR in GBP the stand-in answers, at the same time.
 LATEST_GBP = "0.8712"
+#: A listed security the master holds by its FIGI and by its sources' own
+#: symbols, with no ticker, as the dev master holds TQQQ; the stand-in lists
+#: the first of those sources' datasets as entitled.
+LISTED = "INS-TQQQ"
+LISTED_IDS = [("figi", "BBG000QBB0J3", ""), ("symbol", "TQQQ", "alpaca"), ("symbol", "TQQQ", "snaptrade")]
+SYMBOLS_DATASET = "alpaca:daily"
 
 
 def fixture(name: str, message: Any) -> Any:
@@ -92,7 +98,7 @@ class Sidecar(Recorder):
         if method == "ListDatasets":
             if not self.entitled:
                 return ops.ListDatasetsResult()
-            held = sorted({DATASET, self.latest_dataset})
+            held = sorted({DATASET, self.latest_dataset, SYMBOLS_DATASET})
             return ops.ListDatasetsResult(
                 datasets=[ops.DatasetRef(dataset=each, vendor=each.split(":")[0]) for each in held],
                 entitlements=[ops.DatasetEntitlement(dataset=each, allowed=True) for each in held],
@@ -101,8 +107,22 @@ class Sidecar(Recorder):
             ident = params.identifiers[0]
             if ident.scheme == "iso4217" and ident.value in CASH:
                 return ops.ResolveIdentifierResult(found=True, instrument_id=CASH[ident.value])
+            if (ident.scheme, ident.value, ident.source) in LISTED_IDS:
+                # The master matches an identifier's source exactly.
+                return ops.ResolveIdentifierResult(found=True, instrument_id=LISTED)
             return ops.ResolveIdentifierResult(found=False)
         if method == "ResolveInstrument":
+            if params.instrument_id == LISTED:
+                return ops.ResolveInstrumentResult(
+                    found=True,
+                    instrument=ops.InstrumentRecord(
+                        instrument_id=LISTED,
+                        identifiers=[ops.Identifier(scheme=k, value=v, source=src) for k, v, src in LISTED_IDS],
+                        asset_class=ops.ASSET_CLASS_EQUITY,
+                        currency="USD",
+                        description="ProShares UltraPro QQQ",
+                    ),
+                )
             codes = {v: k for k, v in CASH.items()}
             code = codes.get(params.instrument_id)
             if code is None:

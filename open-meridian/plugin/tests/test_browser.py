@@ -161,6 +161,32 @@ def test_watchlist_chart_picker_and_blotter() -> None:
         process.kill()
 
 
+def test_the_picker_finds_an_instrument_by_its_symbol_at_a_source_at_each_width() -> None:
+    """TQQQ's record carries no ticker, only its sources' own symbols: the
+    picker finds it, with no sideways scroll, at each width."""
+    process, base = serve()
+    try:
+        with playwright.sync_playwright() as p:
+            browser = p.chromium.launch()
+            for width in WIDTHS:
+                page = browser.new_page(viewport={"width": width, "height": 860})
+                page.goto(base + "/")
+                page.locator("[data-chart='EUR/USD'] [data-last-bar]").wait_for(timeout=30_000)
+                show(page, "picker")
+                page.fill("#pick", "TQQQ")
+                page.click(".picker button[type=submit]")
+                picked = page.locator("[data-panel=picker] [data-picked='TQQQ']")
+                picked.wait_for(timeout=10_000)
+                assert "INS-TQQQ" in picked.inner_text()
+                wide, room = sideways(page)
+                assert wide <= room, f"{wide}px wide in {room}px at {width}"
+                shot(page, f"picker-tqqq-{width}")
+                page.close()
+            browser.close()
+    finally:
+        process.kill()
+
+
 def test_a_panel_floats_and_pops_out_on_the_pages_own_origin() -> None:
     process, base = serve()
     try:
