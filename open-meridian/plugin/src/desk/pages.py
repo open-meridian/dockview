@@ -316,7 +316,7 @@ class LookupAsked:
     query: str = field(
         metadata={
             "description": "A pair of ISO 4217 codes (EUR/USD), a code, an instrument's ID, "
-            "a FIGI, an ISIN or a ticker",
+            "a FIGI, an ISIN, a ticker, or a symbol at a source the desk reads",
             "max_length": 64,
         }
     )

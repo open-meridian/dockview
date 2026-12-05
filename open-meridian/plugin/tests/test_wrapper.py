@@ -144,6 +144,29 @@ def test_with_no_dataset_entitled_a_lookup_that_finds_nothing_says_what_is_missi
     assert entitled.call_tool("read_instrument", {"query": "XYZ/ABC"}, level="read").data["missing"] == ""
 
 
+def test_a_word_no_ticker_names_is_found_by_its_symbol_at_a_source_the_desk_reads() -> None:
+    """TQQQ's record carries no ticker, only its FIGI and its sources' own
+    symbols: the lookup tries the word as each entitled source's symbol."""
+    pat, sidecar = client(read={"ACC-A"})
+    tool = pat.call_tool("read_instrument", {"query": "TQQQ"}, level="read").data
+    assert [each["base"] for each in tool["found"]] == ["INS-TQQQ"] and tool["missing"] == ""
+    assert tool["found"][0]["description"] == "ProShares UltraPro QQQ"
+    asked = [(i.scheme, i.value, i.source) for p in sidecar.asked if hasattr(p, "identifiers") for i in p.identifiers]
+    assert asked == [("ticker", "TQQQ", ""), ("symbol", "TQQQ", "alpaca")]
+    found = body(pat.get("/api/lookup", "read", q="tqqq"))["found"]
+    assert found["base"] == "INS-TQQQ" and found["label"] == "TQQQ"
+
+
+def test_an_unknown_word_still_finds_nothing_and_says_what_is_missing_as_before() -> None:
+    pat, _ = client(read={"ACC-A"})
+    tool = pat.call_tool("read_instrument", {"query": "ZZZZ"}, level="read").data
+    assert tool["found"] == [] and tool["missing"] == ""
+    assert body(pat.get("/api/lookup", "read", q="ZZZZ")) == {"found": None, "missing": ""}
+    withdrawn, _ = client(Sidecar(entitled=False), read={"ACC-A"})
+    tool = withdrawn.call_tool("read_instrument", {"query": "ZZZZ"}, level="read").data
+    assert tool["found"] == [] and "not entitled to any dataset" in tool["missing"]
+
+
 def test_the_desk_is_served_under_open_and_view_and_refused_under_manage_or_nothing() -> None:
     pat, _ = client(read={"ACC-A"})
     for level in ("read", "write"):
