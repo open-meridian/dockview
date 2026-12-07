@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.3.3
+
+- Fixed: the picker names the instrument it shows by its description or codes, never its record's ID, each line on one line.
+- Fixed: the blotter's accounts stay on one line in a narrow panel, cut with an ellipsis, the whole list on hover.
+
 ## 0.3.2
 
 - Fixed: the picker and `read_instrument` find an instrument by its ID as typed (a lower-case UUID too), a three-letter ticker that is no currency code, and a FIGI held as a share-class FIGI.
