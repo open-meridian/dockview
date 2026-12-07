@@ -232,6 +232,27 @@ def test_every_answer_carries_the_csp_and_it_names_no_outside_host() -> None:
             assert "https:" not in directive and "wss:" not in directive and "http:" not in directive
 
 
+def test_only_a_file_named_by_its_content_is_kept_for_a_year(tmp_path) -> None:
+    """A browser keeps an `immutable` file for a year without asking again,
+    so only a name that changes with the file's content may say so: an
+    upgraded bundle then has a new name. Any other file is revalidated."""
+    (tmp_path / "popout.html").write_text("<!doctype html><title>Desk</title>")
+    for name in ("desk.js", "desk.css", "desk-ABCD2345.js", "desk-WXYZ6789.css"):
+        (tmp_path / "assets" / name).write_text("/* */")
+    pat, _ = client(read={"ACC-A"})
+
+    def cache(path: str) -> str:
+        answer = pat.get(path, "read")
+        assert answer.status == 200, path
+        return dict(answer.headers)["cache-control"]
+
+    assert cache("/assets/desk-ABCD2345.js") == "public, max-age=31536000, immutable"
+    assert cache("/assets/desk-WXYZ6789.css") == "public, max-age=31536000, immutable"
+    for fixed in ("/assets/desk.js", "/assets/desk.css", "/assets/index-abc123.js", "/popout.html"):
+        assert cache(fixed) == "no-cache", fixed
+    assert cache("/") == "no-store"
+
+
 def test_the_wrapper_holds_no_order_act_and_no_outside_route() -> None:
     """Backs the declaration: the code calls no order operation and no
     HTTP client (open-meridian/ci/checks.sh greps the front end too)."""
