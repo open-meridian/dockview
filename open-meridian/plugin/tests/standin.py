@@ -80,7 +80,7 @@ class Sidecar(Recorder):
         self.asked.append(params)
         if method == "ListOrders":
             if not self.orders:
-                return ops.ListOrdersResult(as_of=ops.Watermark(partitions=[ops.PartitionSequence(partition="book-0", sequence=1)]))
+                return ops.ListOrdersResult(watermark=ops.Watermark(partitions=[ops.PartitionSequence(partition="book-0", sequence=1)]))
             result = fixture("list_orders.json", ops.ListOrdersResult())
             if params.since.ByteSize():
                 # Changed since: what the stand-in holds past the watermark.

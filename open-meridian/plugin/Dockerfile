@@ -2,7 +2,7 @@
 # wrapper, and the desk's front end built beside it (web/, which
 # open-meridian/ci/frontend.sh writes before an upload, with the notices of
 # every package it ships).
-ARG BASE=ghcr.io/open-meridian/plugin-python:0.37.1@sha256:cb612e16262390c5dc71ee976731bd74d2c693455aef788ab36fcfd3d16291c2
+ARG BASE=ghcr.io/open-meridian/plugin-python:0.38.0@sha256:cdbfc0b4e2ff6921539f451890ca73f57eb8dff73db2422e59a1c474ca68b623
 FROM ${BASE}
 WORKDIR /plugin
 COPY . .

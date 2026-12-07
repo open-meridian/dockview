@@ -190,7 +190,7 @@ class Desk(meridian.Pages):
             return _json(
                 {
                     "rows": [asdict(r) for r in rows],
-                    "since": token_of(result.as_of),
+                    "since": token_of(result.watermark),
                     "changed_only": since is not None,
                 }
             )
@@ -406,7 +406,7 @@ async def read_blotter(request: meridian.Request) -> meridian.Response:
         pages.refuse(str(why), ("since", str(why)), reason="invalid_arguments")
     result = await pages.book.orders(since)
     rows = blotter_rows(result, readable(request.caller))
-    said = BlotterRead(rows=rows, since=token_of(result.as_of), changed_only=since is not None)
+    said = BlotterRead(rows=rows, since=token_of(result.watermark), changed_only=since is not None)
     columns = [
         ("kind", "Kind"), ("id", "ID"), ("account", "Account"), ("instrument", "Instrument"),
         ("side", "Side"), ("quantity", "Quantity"), ("price", "Price"), ("state", "State"), ("at", "At"),
