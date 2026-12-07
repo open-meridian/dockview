@@ -371,12 +371,18 @@ class Book(reporting.Role):
                 return instrument
         return ""
 
+    async def by_word(self, word: str) -> str:
+        """The instrument a word names: a ticker, or a symbol at a source the
+        desk reads."""
+        return await self.instrument_of("ticker", word) or await self.by_symbol(word)
+
     async def lookup(self, query: str) -> Pair | None:
         """The instrument an identifier names: a pair of ISO 4217 codes
         (EUR/USD), a code, an instrument's ID, a FIGI, an ISIN, a ticker, or
         a symbol at a source the desk reads. The role has no text search over
         the master."""
-        asked = query.strip().upper()
+        typed = query.strip()
+        asked = typed.upper()
         pair = re.fullmatch(r"([A-Z]{3})\s*[/ ]?\s*([A-Z]{3})", asked)
         if pair:
             base = await self.instrument_of("iso4217", pair.group(1))
@@ -384,16 +390,20 @@ class Book(reporting.Role):
             if not base or not quote:
                 return None
             return Pair(label=f"{pair.group(1)}/{pair.group(2)}", base=base, quote=quote)
-        if re.fullmatch(r"(INS|LCL)-[0-9A-Z]+", asked):
-            instrument = asked
+        if re.fullmatch(r"(INS|LCL)-[0-9A-Za-z-]+", typed):
+            # An ID is read as typed: the master's read by ID is exact, and an
+            # ID may be a lower-case UUID.
+            instrument = asked = typed
         elif re.fullmatch(r"BBG[0-9A-Z]{9}", asked):
-            instrument = await self.instrument_of("figi", asked)
+            instrument = await self.instrument_of("figi", asked) or await self.instrument_of("share_class_figi", asked)
         elif re.fullmatch(r"[A-Z]{2}[0-9A-Z]{9}[0-9]", asked):
             instrument = await self.instrument_of("isin", asked)
         elif re.fullmatch(r"[A-Z]{3}", asked):
-            instrument = await self.instrument_of("iso4217", asked)
+            # A code first; a three-letter word the master holds no currency
+            # for may be a ticker.
+            instrument = await self.instrument_of("iso4217", asked) or await self.by_word(asked)
         elif asked:
-            instrument = await self.instrument_of("ticker", asked) or await self.by_symbol(asked)
+            instrument = await self.by_word(asked)
         else:
             return None
         if not instrument:
