@@ -3,7 +3,7 @@ the master's reads here. The SDK's recorder, which the role class is bound
 to.
 
 **Demo data, marked as such.** Its answers come from fixtures/, written for
-these tests in the SDK 0.37.1 messages' JSON form: `list_orders.json` a
+these tests in the SDK 0.38.0 messages' JSON form: `list_orders.json` a
 `ListOrdersResult` (three orders, their placements and two fills on two
 accounts, ACC-A and ACC-B), `list_positions.json` a `ListPositionsResult`,
 and `list_bars.json` a `ListBarsResult` of thirty made-up daily bars of

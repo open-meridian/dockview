@@ -10,7 +10,7 @@ the plugin's, and nothing at runtime makes it for it.
 A read the lake declines is said as a refusal, with its reason, never shown
 as an empty table.
 
-The reads are the reporting role's that exist in SDK 0.37.1:
+The reads are the reporting role's that exist in SDK 0.38.0:
 
 - the blotter: `list_orders`, orders with their placements and executions
   in one reply, changed since a watermark the page hands back;
