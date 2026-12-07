@@ -9,7 +9,7 @@ part comes from, and every upstream file we change.
 
 | Path | What | From |
 |---|---|---|
-| `open-meridian/plugin/` | The plugin: the wrapper that serves the desk and its read routes, reading the book and the lake through the plugin's sidecar and cutting rows to each person's accounts | Written here, on the Open Meridian SDK (`open-meridian==0.37.1`, Apache-2.0) |
+| `open-meridian/plugin/` | The plugin: the wrapper that serves the desk and its read routes, reading the book and the lake through the plugin's sidecar and cutting rows to each person's accounts | Written here, on the Open Meridian SDK (`open-meridian==0.38.0`, Apache-2.0) |
 | `open-meridian/RELEASING.md` | How a version of the plugin is released, its setup page in meridian-docs updated with it | Written here |
 | `open-meridian/plugin/tests/fixtures/` | Demo data for the tests: a `ListOrdersResult`, a `ListPositionsResult` and a `ListBarsResult` | Written here; made up, not recorded from any market or book |
 | `open-meridian/web/` | The desk's front end: Dockview's panels, the read-only panels, and our feed adapter for the chart | Written here, on `dockview-core` and `dockview-react` 8.9.1 (MIT), `openalgo-charts` 2.7.3 (Apache-2.0) and React 19.2.0 (MIT) |
