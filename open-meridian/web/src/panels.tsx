@@ -37,6 +37,50 @@ function Empty({ text }: { text: string }) {
   return <p className="empty">{text}</p>;
 }
 
+/** Text kept to one line: what does not fit is cut with an ellipsis, and
+ * the whole of it is on hover. */
+function OneLine({
+  children,
+  className = '',
+  as: Tag = 'span',
+  ...rest
+}: {
+  children: string;
+  className?: string;
+  as?: 'span' | 'dd';
+} & Record<`data-${string}`, string>) {
+  return (
+    <Tag className={`line ${className}`.trim()} title={children || undefined} {...rest}>
+      {children}
+    </Tag>
+  );
+}
+
+/** The schemes of a record's own ID, which a person is never shown (the
+ * kit's rule): the platform's ID and the deployment's ID kept for life. */
+const RECORD_ID_SCHEMES = new Set(['open_meridian', 'open_meridian_local']);
+
+/** What a person reads for the instrument the desk points at, never its
+ * record's ID: a pair by its two codes (`EUR in USD`); one instrument as the
+ * kit names it, by its description with its ticker -- else its first other
+ * identifier -- in brackets (`ProShares UltraPro QQQ (BBG000QBB0J3)`), and a
+ * record with no description by that code alone. */
+export function nameOf(pair: Pair): string {
+  if (pair.quote) {
+    const [base, quote] = pair.label.split('/');
+    return quote ? `${base} in ${quote}` : pair.label;
+  }
+  const shown = (pair.identifiers ?? [])
+    .map((each) => {
+      const at = each.indexOf(':');
+      return { scheme: each.slice(0, at), value: each.slice(at + 1) };
+    })
+    .filter((each) => each.value && !RECORD_ID_SCHEMES.has(each.scheme));
+  const code = (shown.find((each) => each.scheme === 'ticker') ?? shown[0])?.value ?? '';
+  const name = (pair.description ?? '').trim() || code || pair.label;
+  return code && code !== name ? `${name} (${code})` : name;
+}
+
 const rowKey = (r: Row) => `${r.kind}:${r.id}`;
 
 export function Blotter() {
@@ -77,11 +121,13 @@ export function Blotter() {
   return (
     <section className="panel" data-panel="blotter">
       <header className="panel-head">
-        <span>Orders, placements and fills</span>
-        <span className="muted" data-accounts={accounts?.join(',') ?? ''}>
-          {accounts === null ? '' : accounts.length ? `Accounts: ${accounts.join(', ')}` : 'No account'}
-          {checked && ` · read ${checked}`}
+        <span className="line" title="Orders, placements and fills">
+          Orders, placements and fills
         </span>
+        <OneLine className="muted" data-accounts={accounts?.join(',') ?? ''}>
+          {accounts === null ? '' : accounts.length ? `Accounts: ${accounts.join(', ')}` : 'No account'}
+        </OneLine>
+        {checked && <span className="muted line">read {checked}</span>}
       </header>
       {problem ? (
         <Refusal text={problem} />
@@ -268,7 +314,9 @@ export function Watchlist() {
     <section className="panel" data-panel="watchlist">
       <header className="panel-head">
         <span>Watchlist</span>
-        <span className="muted">Latest price, polled</span>
+        <span className="muted line" title="Latest price, polled">
+          Latest price, polled
+        </span>
         <form
           className="watch-add"
           onSubmit={(e) => {
@@ -375,15 +423,9 @@ export function Picker() {
       {picked && (
         <dl className="picked" data-picked={picked.label}>
           <dt>Showing</dt>
-          <dd>{picked.label}</dd>
+          <OneLine as="dd">{picked.label}</OneLine>
           <dt>Instrument</dt>
-          <dd>{picked.quote ? `${picked.base} in ${picked.quote}` : picked.base}</dd>
-          {picked.description && (
-            <>
-              <dt>Description</dt>
-              <dd>{picked.description}</dd>
-            </>
-          )}
+          <OneLine as="dd">{nameOf(picked)}</OneLine>
         </dl>
       )}
       <p className="muted small">Looked up by identifier in the deployment's master; the watchlist and the chart follow.</p>

@@ -48,13 +48,15 @@ def free_port() -> int:
         return held.getsockname()[1]
 
 
-def serve(entitled: bool = True, level: str = "read", latest_dataset: str = "truefx:daily"):
+def serve(
+    entitled: bool = True, level: str = "read", latest_dataset: str = "truefx:daily", accounts: str = "ACC-A"
+):
     port = free_port()
     env = dict(
         os.environ,
         DESK_WEB=str(WEB),
         DESK_ENTITLED="1" if entitled else "0",
-        DESK_ACCOUNTS="ACC-A",
+        DESK_ACCOUNTS=accounts,
         DESK_LEVEL=level,
         DESK_LATEST_DATASET=latest_dataset,
     )
@@ -179,7 +181,9 @@ def test_the_picker_finds_an_instrument_by_its_symbol_at_a_source_at_each_width(
                 page.click(".picker button[type=submit]")
                 picked = page.locator("[data-panel=picker] [data-picked='TQQQ']")
                 picked.wait_for(timeout=10_000)
-                assert "INS-TQQQ" in picked.inner_text()
+                # Named by its record's description, never by the record's ID.
+                assert "ProShares UltraPro QQQ" in picked.inner_text()
+                assert "INS-TQQQ" not in picked.inner_text()
                 wide, room = sideways(page)
                 assert wide <= room, f"{wide}px wide in {room}px at {width}"
                 shot(page, f"picker-tqqq-{width}")
@@ -513,6 +517,100 @@ def test_the_watchlist_names_every_row_readably_and_fits_its_panel_in_the_kits_s
                     assert wide <= room, f"{wide}px wide in {room}px at {width} {mode}"
                     shot(page, f"watchlist-{width}-{mode}")
                     page.close()
+            browser.close()
+    finally:
+        process.kill()
+
+
+#: Accounts as a deployment names them: IDs of 30 characters with no break.
+LONG_ACCOUNTS = "ACC-A,ACC-01M85SG607M0TS9EQ2D6N5JFZZ,ACC-01M85SK0HP39ZJWMM9HNBEZHQ"
+
+#: Per text box of a panel: whether it is on one line, the record IDs it
+#: shows, and whether its whole text is on hover where it is cut.
+ONE_LINE = """(panel, selectors) => {
+  const line = parseFloat(getComputedStyle(panel).lineHeight) || 18;
+  return [...panel.querySelectorAll(selectors)].map(el => {
+    const text = el.textContent.trim();
+    const cut = el.scrollWidth > el.clientWidth + 1;
+    const hover = el.getAttribute('title') || '';
+    return {
+      text, cut, hover,
+      oneLine: el.getBoundingClientRect().height <= 1.5 * line + 2,
+      wholeOnHover: !cut || hover.replace(/\\s+/g, ' ').trim() === text.replace(/\\s+/g, ' ').trim()
+        || hover.includes(text.replace(/\\u2026$/, '')),
+    };
+  });
+}"""
+
+RECORD_ID = r"\b(INS|LCL)-[0-9A-Za-z]"
+
+
+def no_record_id_and_one_line(page, width: int, how: str) -> None:
+    """The picker and the blotter's head as the test below holds them."""
+    import re
+
+    for asked, label in (("EUR/USD", "EUR in USD"), ("TQQQ", "ProShares UltraPro QQQ")):
+        show(page, "picker")
+        page.fill("#pick", asked)
+        page.click(".picker button[type=submit]")
+        picked = page.locator(f"[data-panel=picker] [data-picked='{asked}']")
+        picked.wait_for(timeout=10_000)
+        panel = page.locator("[data-panel=picker]")
+        for box in panel.evaluate(ONE_LINE, ".picked dd"):
+            assert box["oneLine"], f"{asked} at {width} {how}: {box}"
+            assert box["wholeOnHover"], f"{asked} at {width} {how}: {box}"
+        wide, room = panel.evaluate("e => [e.scrollWidth, e.clientWidth]")
+        assert wide <= room, f"the picker scrolls sideways at {width} {how}: {wide}px in {room}px"
+        text = picked.inner_text()
+        assert label in " ".join(text.split()), f"{asked} at {width} {how}: {text!r}"
+        assert not re.search(RECORD_ID, text), f"{asked} at {width} {how}: {text!r}"
+        shot(page, f"picker-{asked.replace('/', '')}-{width}-{how}")
+    show(page, "blotter")
+    blotter = page.locator("[data-panel=blotter]")
+    held = blotter.locator("[data-accounts]")
+    held.wait_for(timeout=30_000)
+    assert held.get_attribute("data-accounts") == ",".join(sorted(LONG_ACCOUNTS.split(",")))
+    page.locator("[data-panel=blotter] tbody tr").first.wait_for(timeout=30_000)
+    for box in blotter.evaluate(ONE_LINE, ".panel-head > *"):
+        assert box["oneLine"], f"the blotter's head at {width} {how}: {box}"
+        assert box["wholeOnHover"], f"the blotter's head at {width} {how}: {box}"
+    wide, room = blotter.evaluate("e => [e.scrollWidth, e.clientWidth]")
+    assert wide <= room, f"the blotter scrolls sideways at {width} {how}: {wide}px in {room}px"
+    accounts = held.get_attribute("title") or ""
+    for each in LONG_ACCOUNTS.split(","):
+        assert each in accounts, f"{each} not on hover at {width} {how}: {accounts!r}"
+    wide, room = sideways(page)
+    assert wide <= room, f"{wide}px wide in {room}px at {width} {how}"
+    shot(page, f"blotter-{width}-{how}")
+
+
+def test_no_record_id_on_the_picker_and_the_blotters_accounts_fit_on_one_line() -> None:
+    """At 375 the picked instrument wrapped a character to a line, its row
+    showing the record's ID, and the blotter's account IDs ran past its
+    panel (the wide layout, opened wide and narrowed). The picker names what
+    it shows by a label (the record's description, a pair's codes), never by
+    the record's ID; each of its lines and the blotter's head stay on one
+    line, cut with an ellipsis where they must, the whole text on hover;
+    neither panel scrolls sideways. At each width, opened at that width and
+    opened at 1280 then narrowed to it, light and dark."""
+    process, base = serve(accounts=LONG_ACCOUNTS)
+    try:
+        with playwright.sync_playwright() as p:
+            browser = p.chromium.launch()
+            for mode in ("light", "dark"):
+                for width in WIDTHS:
+                    for opened in (width, 1280):
+                        page = browser.new_page(viewport={"width": opened, "height": 860}, color_scheme=mode)
+                        page.route(
+                            "**/.meridian/ui/*/schemes/default.css",
+                            lambda route: route.fulfill(path=str(KIT_SCHEME), content_type="text/css"),
+                        )
+                        page.goto(base + "/")
+                        page.locator("[data-chart='EUR/USD'] [data-last-bar]").wait_for(timeout=30_000)
+                        page.set_viewport_size({"width": width, "height": 860})
+                        how = f"{mode}{'' if opened == width else '-narrowed'}"
+                        no_record_id_and_one_line(page, width, how)
+                        page.close()
             browser.close()
     finally:
         process.kill()
