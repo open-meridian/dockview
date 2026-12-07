@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.2
+
+- Fixed: the picker and `read_instrument` find an instrument by its ID as typed (a lower-case UUID too), a three-letter ticker that is no currency code, and a FIGI held as a share-class FIGI.
+
 ## 0.3.1
 
 - Fixed: the watchlist's instrument names show on every row, in light and dark, in the kit's link colour.

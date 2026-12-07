@@ -39,6 +39,15 @@ LATEST_GBP = "0.8712"
 LISTED = "INS-TQQQ"
 LISTED_IDS = [("figi", "BBG000QBB0J3", ""), ("symbol", "TQQQ", "alpaca"), ("symbol", "TQQQ", "snaptrade")]
 SYMBOLS_DATASET = "alpaca:daily"
+#: A share the master holds under an ID in the form a platform mints (a
+#: lower-case UUID), by a three-letter ticker and its share-class FIGI alone.
+SHARE = "INS-3f2b9c1e-7a4d-4e8b-9c0f-5d6a1b2c3e4f"
+SHARE_IDS = [("share_class_figi", "BBG001S5S399", ""), ("ticker", "IBM", "")]
+#: Each listed record: its identifiers and its description.
+RECORDS = {
+    LISTED: (LISTED_IDS, "ProShares UltraPro QQQ"),
+    SHARE: (SHARE_IDS, "International Business Machines"),
+}
 
 
 def fixture(name: str, message: Any) -> Any:
@@ -107,20 +116,23 @@ class Sidecar(Recorder):
             ident = params.identifiers[0]
             if ident.scheme == "iso4217" and ident.value in CASH:
                 return ops.ResolveIdentifierResult(found=True, instrument_id=CASH[ident.value])
-            if (ident.scheme, ident.value, ident.source) in LISTED_IDS:
-                # The master matches an identifier's source exactly.
-                return ops.ResolveIdentifierResult(found=True, instrument_id=LISTED)
+            for held, (ids, _) in RECORDS.items():
+                if (ident.scheme, ident.value, ident.source) in ids:
+                    # The master matches an identifier's source exactly.
+                    return ops.ResolveIdentifierResult(found=True, instrument_id=held)
             return ops.ResolveIdentifierResult(found=False)
         if method == "ResolveInstrument":
-            if params.instrument_id == LISTED:
+            if params.instrument_id in RECORDS:
+                # The master reads a record by its ID exactly, case and all.
+                ids, description = RECORDS[params.instrument_id]
                 return ops.ResolveInstrumentResult(
                     found=True,
                     instrument=ops.InstrumentRecord(
-                        instrument_id=LISTED,
-                        identifiers=[ops.Identifier(scheme=k, value=v, source=src) for k, v, src in LISTED_IDS],
+                        instrument_id=params.instrument_id,
+                        identifiers=[ops.Identifier(scheme=k, value=v, source=src) for k, v, src in ids],
                         asset_class=ops.ASSET_CLASS_EQUITY,
                         currency="USD",
-                        description="ProShares UltraPro QQQ",
+                        description=description,
                     ),
                 )
             codes = {v: k for k, v in CASH.items()}
