@@ -220,13 +220,13 @@ function Quote({ pair, active }: { pair: Pair; active: boolean }) {
           ×
         </button>
       </td>
-      <td>
-        <button type="button" className="link" onClick={() => pick(pair)}>
+      <td className="pair">
+        <button type="button" className="link" title={pair.label} onClick={() => pick(pair)}>
           {pair.label}
         </button>
       </td>
       {problem ? (
-        <td colSpan={3}>
+        <td colSpan={3} className="fit" title={problem}>
           <Refusal text={problem} />
         </td>
       ) : latest && latest.price ? (
@@ -235,10 +235,12 @@ function Quote({ pair, active }: { pair: Pair; active: boolean }) {
           <td className="time" data-at={latest.at} title={latest.at}>
             {dayAndClock(latest.at ?? '')}
           </td>
-          <td className="muted dataset">{latest.dataset}</td>
+          <td className="muted dataset fit" title={latest.dataset}>
+            {latest.dataset}
+          </td>
         </>
       ) : (
-        <td colSpan={3} className="muted">
+        <td colSpan={3} className="muted fit">
           {latest ? 'The lake holds no price for it yet.' : ''}
         </td>
       )}
@@ -297,7 +299,7 @@ export function Watchlist() {
         <Empty text={missing || 'Add an instrument above, or pick one, to watch it.'} />
       ) : (
         <div className="table-wrap">
-          <table className="grid">
+          <table className="grid watch">
             <thead>
               <tr>
                 <th>

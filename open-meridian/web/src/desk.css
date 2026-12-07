@@ -57,8 +57,10 @@ body {
   min-width: 0;
 }
 
-.desk-dock.dockview-theme-light,
-.desk-dock .dockview-theme-light {
+/* Dockview's colours from the kit's scheme. Dockview puts its theme class on
+ * the shell around .desk-dock, so the rule is held to the document and not
+ * to .desk-dock; :root outranks Dockview's own .dockview-theme-light. */
+:root .dockview-theme-light {
   --dv-group-view-background-color: var(--card);
   --dv-tabs-and-actions-container-background-color: var(--page);
   --dv-activegroup-visiblepanel-tab-background-color: var(--card);
@@ -97,12 +99,15 @@ button.on {
   border-color: var(--accent);
 }
 
+/* A link's colour is the scheme's link colour, --accent; --accent-ink is the
+ * text on an accent fill (white in light, near-black in dark), never on a
+ * card. */
 button.link,
 button.ghost {
   border: 0;
   background: none;
   padding: 0;
-  color: var(--accent-ink);
+  color: var(--accent);
 }
 
 .panel {
@@ -162,7 +167,7 @@ table.grid {
 table.grid th,
 table.grid td {
   text-align: left;
-  padding: 4px 10px;
+  padding: 4px 8px;
   border-bottom: 1px solid var(--line-soft);
   white-space: nowrap;
 }
@@ -269,6 +274,32 @@ td.sell {
 .said {
   margin: 0;
   padding: 4px 10px;
+}
+
+/* The watchlist fits its panel at every width, its rows on one line: the
+ * price and its time keep their whole width, the instrument up to 10em, and
+ * the dataset or a row's refusal takes the rest; what does not fit is cut
+ * with an ellipsis, the whole text on hover. */
+table.grid.watch td.pair > button {
+  max-width: 10em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  vertical-align: bottom;
+}
+
+table.grid.watch td.fit {
+  width: 100%;
+  max-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+table.grid.watch td.fit > .refused {
+  margin: 0;
+  padding: 0 6px;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 /* The remove control leads each row, so the panel's width never hides it. */

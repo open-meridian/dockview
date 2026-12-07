@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.3.1
+
+- Fixed: the watchlist's instrument names show on every row, in light and dark, in the kit's link colour.
+- Fixed: the watchlist fits its panel with no sideways scroll, each row on one line; a dataset or refusal too long for it is cut with an ellipsis, its whole text on hover.
+- Fixed: the docking layout's tab strips and panel backgrounds take the kit's light and dark colours.
+- The default layout's left column, the instrument picker over the watchlist, is 380 px wide.
+
 ## 0.3.0
 
 - SDK 0.38.0, contract 31: runs on a core of contract 31, which refuses older plugins.
