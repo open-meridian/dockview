@@ -315,8 +315,8 @@ class Book(reporting.Role):
             joined.orders.extend(page.orders)
             joined.placements.extend(page.placements)
             joined.executions.extend(page.executions)
-            if page.as_of.ByteSize():
-                joined.as_of.CopyFrom(page.as_of)
+            if page.watermark.ByteSize():
+                joined.watermark.CopyFrom(page.watermark)
             cursor = page.next_cursor
             if not cursor:
                 break

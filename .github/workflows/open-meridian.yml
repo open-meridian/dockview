@@ -32,24 +32,24 @@ env:
   PLAYWRIGHT_VERSION: "1.65.2"
   # The released CLI and the chart its documentation describes (as
   # open-meridian/opencode#1 and meridian-desktop pin them).
-  MERIDIAN_CLI_VERSION: v0.1.61
-  MERIDIAN_CLI_SHA256: 1e51085c2dd8e5a418ecc936a5ace7bbd10db2e06d7c72176c0edde4b24abdfa
-  CHART_VERSION: 0.1.632
+  MERIDIAN_CLI_VERSION: v0.1.65
+  MERIDIAN_CLI_SHA256: 7be68f1a938dfa28d71a8940b7ed986dde6a4a1eb148e935c02ef556075b2470
+  CHART_VERSION: 0.1.804
   K3S_IMAGE: rancher/k3s:v1.36.5-k3s1
   K3D_VERSION: v5.9.0
   K3D_SHA256: 06d8f25bc3a971c4eb29e0ff08429b180402db0f4dec838c9eac427e296800a0
   HELM_VERSION: v3.19.0
   HELM_SHA256: a7f81ce08007091b86d8bd696eb4d86b8d0f2e1b9f6c714be62f82f96a594496
   # The platform-master stand-in: core's published harness, as plugin-ecb's e2e pins it.
-  HARNESS_IMAGE: ghcr.io/open-meridian/meridian-harness:aae501d@sha256:7e4fb2237c5fb579f9302a14d569c3c85dd6ba2c69e5219abdfe33231bed8305
-  # plugin-ecb (public, keyless) at the commit that pins SDK 0.37.1, as
+  HARNESS_IMAGE: ghcr.io/open-meridian/meridian-harness:31c7ce7@sha256:0673656374780386b294ab146c595e944c0f5f52d29adbcce552915b8078d9ef
+  # plugin-ecb (public, keyless) at the commit that pins SDK 0.38.0, as
   # open-meridian/finos-workspace pins it.
   ECB_REPO: https://github.com/open-meridian/plugin-ecb.git
-  ECB_REV: 81f62f4e7e659f3bafee4fb73ce5f5994f5ebd3d
-  # plugin-truefx (public, keyless) at the commit that pins SDK 0.37.1: its
+  ECB_REV: dceced22be3f2487a4e7f16723d69c631020e8fa
+  # plugin-truefx (public, keyless) at the commit that pins SDK 0.38.0: its
   # sample data, on a development deployment, gives the chart its bars.
   TRUEFX_REPO: https://github.com/open-meridian/plugin-truefx.git
-  TRUEFX_REV: 037fa62efd5b3e4ad656fb3ef43002c5dc8fd03c
+  TRUEFX_REV: 487399639064074a3bd522bc4785f049499ea851
 
 jobs:
   checks:

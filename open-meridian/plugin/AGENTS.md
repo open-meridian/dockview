@@ -434,7 +434,7 @@ no bus call.
 - **Tick with `pages.live`.** It serves the view's snapshot and its event
   stream to the kit's `<om-live>`, the changes conflated to one per row
   every 250 ms. The page never polls.
-- **Book records too.** `OrderUpdated`, `PositionChanged` and the other
+- **Book records too.** `OrderChanged`, `PositionChanged` and the other
   records your roles hear keep a view by entity. A page reads the view, not
   `list_orders` on every request.
 - **Figures worked out from views: `pages.live_values`.** Where a page

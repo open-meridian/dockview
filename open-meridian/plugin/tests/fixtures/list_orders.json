@@ -79,7 +79,7 @@
    }
   }
  ],
- "asOf": {
+ "watermark": {
   "partitions": [
    {
     "partition": "book-0",
