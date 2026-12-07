@@ -16,7 +16,7 @@ from meridian.testing import PageClient
 
 sys.path.insert(0, str(Path(__file__).parent))
 
-from standin import Sidecar  # noqa: E402
+from standin import SHARE, Sidecar  # noqa: E402
 
 from desk.book import Book, token_of  # noqa: E402
 from desk.pages import CSP, SERVED, pages, use  # noqa: E402
@@ -155,6 +155,42 @@ def test_a_word_no_ticker_names_is_found_by_its_symbol_at_a_source_the_desk_read
     assert asked == [("ticker", "TQQQ", ""), ("symbol", "TQQQ", "alpaca")]
     found = body(pat.get("/api/lookup", "read", q="tqqq"))["found"]
     assert found["base"] == "INS-TQQQ" and found["label"] == "TQQQ"
+
+
+def test_an_instrument_id_is_found_as_typed_whatever_its_form() -> None:
+    """An ID a platform mints is a lower-case UUID with hyphens: the lookup
+    reads the record by the ID as typed, never upper-cased."""
+    pat, sidecar = client(read={"ACC-A"})
+    tool = pat.call_tool("read_instrument", {"query": f" {SHARE} "}, level="read").data
+    assert [each["base"] for each in tool["found"]] == [SHARE]
+    assert tool["found"][0]["label"] == SHARE
+    assert [p.instrument_id for p in sidecar.asked if hasattr(p, "instrument_id")] == [SHARE]
+    assert not [p for p in sidecar.asked if hasattr(p, "identifiers")]
+    assert body(pat.get("/api/lookup", "read", q=SHARE))["found"]["base"] == SHARE
+    assert pat.call_tool("read_instrument", {"query": "INS-TQQQ"}, level="read").data["found"][0]["base"] == "INS-TQQQ"
+
+
+def test_a_three_letter_word_no_currency_names_is_looked_up_as_a_ticker() -> None:
+    """IBM is no ISO 4217 code the master holds: the word goes on to the
+    ticker and the sources' symbols, and a currency's code stays a currency."""
+    pat, sidecar = client(read={"ACC-A"})
+    tool = pat.call_tool("read_instrument", {"query": "ibm"}, level="read").data
+    assert [(each["label"], each["base"]) for each in tool["found"]] == [("IBM", SHARE)]
+    asked = [(i.scheme, i.value, i.source) for p in sidecar.asked if hasattr(p, "identifiers") for i in p.identifiers]
+    assert asked == [("iso4217", "IBM", ""), ("ticker", "IBM", "")]
+    assert pat.call_tool("read_instrument", {"query": "EUR"}, level="read").data["found"][0]["base"] == "INS-EUR"
+    assert pat.call_tool("read_instrument", {"query": "XYZ"}, level="read").data["found"] == []
+
+
+def test_a_figi_is_found_as_a_share_class_figi_too() -> None:
+    """A record may carry its share-class FIGI and no `figi`: the lookup asks
+    the FIGI under both schemes."""
+    pat, sidecar = client(read={"ACC-A"})
+    tool = pat.call_tool("read_instrument", {"query": "BBG001S5S399"}, level="read").data
+    assert [each["base"] for each in tool["found"]] == [SHARE]
+    asked = [(i.scheme, i.value, i.source) for p in sidecar.asked if hasattr(p, "identifiers") for i in p.identifiers]
+    assert asked == [("figi", "BBG001S5S399", ""), ("share_class_figi", "BBG001S5S399", "")]
+    assert pat.call_tool("read_instrument", {"query": "BBG000QBB0J3"}, level="read").data["found"][0]["base"] == "INS-TQQQ"
 
 
 def test_an_unknown_word_still_finds_nothing_and_says_what_is_missing_as_before() -> None:
