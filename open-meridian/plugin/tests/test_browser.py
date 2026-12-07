@@ -9,7 +9,9 @@ in its own panel (a pair added by its field and charted when clicked, a pair
 removed by a control always inside the panel at 375 wide) and kept in the
 browser across a reload, per host and person, a blocked storage starting it
 empty; the chart's latest-price line and a header naming both datasets when
-the bars and the latest price differ in source; and every other page
+the bars and the latest price differ in source; the watchlist, in the kit's
+light and dark schemes, naming every row readably and fitting its panel
+with each row on one line; and every other page
 the plugin draws, the popped-out window and the Datasets tab under Manage,
 at the same three widths with no sideways scroll.
 
@@ -438,3 +440,79 @@ def test_the_chart_draws_the_latest_price_and_names_both_datasets_when_they_diff
                 browser.close()
         finally:
             process.kill()
+
+
+#: The kit's default colour scheme, light and dark, as the dashboard serves it
+#: at `/.meridian/ui/<version>/schemes/default.css` (meridian-ui's
+#: generated/schemes/default.css, unchanged since 0.16.0). The wrapper here
+#: serves no kit, so the page would draw with no scheme at all.
+KIT_SCHEME = HERE / "fixtures" / "kit-scheme-default.css"
+
+READABLE = """rows => rows.map(row => {
+  const label = row.querySelector('td:nth-child(2) button');
+  const rgb = c => (c.match(/[\\d.]+/g) || []).map(Number);
+  const luminance = ([r, g, b]) => {
+    const lin = v => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); };
+    return 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b);
+  };
+  // What the label is drawn on: the nearest box with a background, washes
+  // laid over it in turn.
+  const layers = [];
+  for (let el = label; el; el = el.parentElement) {
+    const c = rgb(getComputedStyle(el).backgroundColor);
+    if (c.length >= 3 && (c.length < 4 || c[3] > 0)) { layers.push(c); if (c.length < 4 || c[3] >= 1) break; }
+  }
+  let under = [255, 255, 255];
+  for (const c of layers.reverse()) { const a = c.length < 4 ? 1 : c[3]; under = under.map((v, i) => c[i] * a + v * (1 - a)); }
+  const [l1, l2] = [luminance(rgb(getComputedStyle(label).color)), luminance(under)].sort((a, b) => b - a);
+  const line = parseFloat(getComputedStyle(label).lineHeight);
+  return {
+    pair: row.dataset.pair, chosen: row.classList.contains('active'), contrast: (l1 + 0.05) / (l2 + 0.05),
+    oneLine: [...row.cells].every(td => td.getBoundingClientRect().height <= 2 * line + 2),
+  };
+})"""
+
+
+def test_the_watchlist_names_every_row_readably_and_fits_its_panel_in_the_kits_scheme() -> None:
+    """The Instrument cell's label reads on every row, chosen or not, in the
+    kit's light and dark schemes, with Dockview's tab strip in the scheme too;
+    the watchlist never scrolls sideways inside its panel; and each row stays
+    on one line, at each width."""
+    process, base = serve(latest_dataset="coinbase:daily")
+    try:
+        with playwright.sync_playwright() as p:
+            browser = p.chromium.launch()
+            for mode in ("light", "dark"):
+                for width in WIDTHS:
+                    page = browser.new_page(viewport={"width": width, "height": 860}, color_scheme=mode)
+                    page.route(
+                        "**/.meridian/ui/*/schemes/default.css",
+                        lambda route: route.fulfill(path=str(KIT_SCHEME), content_type="text/css"),
+                    )
+                    page.goto(base + "/")
+                    show(page, "watchlist")
+                    page.locator("[data-panel=watchlist] tr[data-pair='EUR/USD'] .price").wait_for(timeout=30_000)
+                    page.fill("#watch-add", "EUR/GBP")
+                    page.click("[data-panel=watchlist] .watch-add button[type=submit]")
+                    page.locator("[data-panel=watchlist] tr[data-pair='EUR/GBP'] .price").wait_for(timeout=10_000)
+                    rows = page.locator("[data-panel=watchlist] tbody tr[data-pair]").evaluate_all(READABLE)
+                    assert [r["chosen"] for r in rows] == [True, False], rows
+                    for r in rows:
+                        assert r["contrast"] >= 4.5, f"{r['pair']} at {width} {mode}: contrast {r['contrast']:.2f}"
+                        assert r["oneLine"], f"{r['pair']} at {width} {mode}: a row on more than one line"
+                    # Dockview's tab strip in the scheme too: the page's colour, not Dockview's own.
+                    strip, body = page.evaluate(
+                        "() => [getComputedStyle(document.querySelector('.dv-tabs-and-actions-container')).backgroundColor,"
+                        " getComputedStyle(document.body).backgroundColor]"
+                    )
+                    assert strip == body, f"the tab strip is {strip} on a page of {body} at {width} {mode}"
+                    for box in ("[data-panel=watchlist]", "[data-panel=watchlist] .table-wrap"):
+                        wide, room = page.locator(box).evaluate("e => [e.scrollWidth, e.clientWidth]")
+                        assert wide <= room, f"{box} scrolls sideways at {width} {mode}: {wide}px in {room}px"
+                    wide, room = sideways(page)
+                    assert wide <= room, f"{wide}px wide in {room}px at {width} {mode}"
+                    shot(page, f"watchlist-{width}-{mode}")
+                    page.close()
+            browser.close()
+    finally:
+        process.kill()

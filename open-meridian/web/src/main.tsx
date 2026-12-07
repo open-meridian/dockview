@@ -49,7 +49,7 @@ export function defaultLayout(api: DockviewApi): void {
   add('blotter', { referencePanel: 'chart', direction: 'below' });
   add('positions', { referencePanel: 'blotter', direction: 'within' });
   api.getPanel('blotter')?.api.setActive();
-  api.getPanel('picker')?.api.setSize({ width: 300 });
+  api.getPanel('picker')?.api.setSize({ width: 380 });
 }
 
 function Desk() {
