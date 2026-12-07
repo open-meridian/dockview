@@ -32,6 +32,7 @@ from __future__ import annotations
 import json
 import logging
 import mimetypes
+import re
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import Any
@@ -81,6 +82,11 @@ CSP = "; ".join(
         "form-action 'none'",
     ]
 )
+
+#: A file the front end's build names by a hash of its content
+#: (web/build.mjs): `desk-<hash>.js`. Only such a file is kept for a year,
+#: since an upgrade that changes it changes its name; any other is revalidated.
+CONTENT_NAMED = re.compile(r"[a-z]+-[A-Z0-9]{8}\.(js|css)")
 
 mimetypes.add_type("text/javascript", ".mjs")
 mimetypes.add_type("text/javascript", ".js")
@@ -169,7 +175,7 @@ class Desk(meridian.Pages):
         found = self._file(path)
         if found is not None:
             kind = mimetypes.guess_type(found.name)[0] or "application/octet-stream"
-            hashed = found.parent.name == "assets"
+            hashed = found.parent.name == "assets" and CONTENT_NAMED.fullmatch(found.name) is not None
             cache = "public, max-age=31536000, immutable" if hashed else "no-cache"
             return _bytes(found.read_bytes(), kind, cache=cache)
         return _said(404, "No such file.")

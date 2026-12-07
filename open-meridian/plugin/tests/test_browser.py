@@ -11,7 +11,8 @@ browser across a reload, per host and person, a blocked storage starting it
 empty; the chart's latest-price line and a header naming both datasets when
 the bars and the latest price differ in source; the watchlist, in the kit's
 light and dark schemes, naming every row readably and fitting its panel
-with each row on one line; and every other page
+with each row on one line; the script and stylesheet loaded by names that
+change with their content, only those kept for a year; and every other page
 the plugin draws, the popped-out window and the Datasets tab under Manage,
 at the same three widths with no sideways scroll.
 
@@ -23,6 +24,7 @@ $BROWSER_SHOTS when it is set.
 from __future__ import annotations
 
 import os
+import re
 import socket
 import subprocess
 import sys
@@ -37,6 +39,8 @@ WIDTHS = (375, 582, 1280)
 #: The width the desk is stated to work at, at the least (docs/pages.md).
 MINIMUM = 375
 PANELS = ("picker", "watchlist", "chart", "blotter", "positions")
+#: A bundled file's name: the bundle's, then a hash of its content.
+CONTENT_NAMED = re.compile(r"^[a-z]+-[A-Z0-9]{8}\.(js|css)$")
 
 playwright = pytest.importorskip("playwright.sync_api")
 pytestmark = pytest.mark.skipif(not (WEB / "index.html").is_file(), reason="the front end is not built")
@@ -237,6 +241,34 @@ def test_with_the_entitlement_withdrawn_the_watchlist_and_chart_show_the_refusal
                 refused.wait_for(timeout=30_000)
                 assert "not entitled to any dataset" in refused.inner_text()
             shot(page, "desk-refused")
+            browser.close()
+    finally:
+        process.kill()
+
+
+def test_the_page_loads_its_script_and_styles_by_names_that_change_with_their_content() -> None:
+    """A browser that opened the desk before an upgrade gets the new bundle:
+    the pages name each bundled file by its content, and only such a file is
+    kept for a year (`immutable`); the pages themselves are asked again."""
+    bundled = sorted(each.name for each in (WEB / "assets").iterdir())
+    assert bundled and all(CONTENT_NAMED.match(name) for name in bundled), bundled
+    process, base = serve()
+    try:
+        with playwright.sync_playwright() as p:
+            browser = p.chromium.launch()
+            page = browser.new_page(viewport={"width": 1280, "height": 860})
+            kept: dict[str, str] = {}
+            page.on("response", lambda r: kept.update({r.url[len(base):]: r.headers.get("cache-control", "")}))
+            page.goto(base + "/")
+            page.wait_for_selector("[data-panel=watchlist] .price", timeout=30_000)
+            assets = {path: cache for path, cache in kept.items() if path.startswith("/assets/")}
+            assert {path.rsplit(".", 1)[-1] for path in assets} == {"js", "css"}, assets
+            for path, cache in assets.items():
+                assert CONTENT_NAMED.match(path[len("/assets/"):]), path
+                assert cache == "public, max-age=31536000, immutable", (path, cache)
+            immutable = [path for path, cache in kept.items() if "immutable" in cache]
+            assert set(immutable) == set(assets), immutable
+            assert kept["/"] == "no-store"
             browser.close()
     finally:
         process.kill()
