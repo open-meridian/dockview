@@ -4,7 +4,6 @@
 
 - Changed: the watchlist's prices, the chart's latest-price line and the positions update as each change is recorded, with no poll.
 - Fixed: a desk left open recovers by itself. With no answer it keeps the last data and says since when; no reload is needed.
-- Changed: when the session ends, the desk goes to the sign-in page and comes back to the desk after it.
 - Fixed: a failed request is no longer shown as "Refused".
 - Changed: the plugin's entitlement is read at most every 30 seconds, not with every price and bar read.
 

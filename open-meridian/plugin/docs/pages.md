@@ -19,6 +19,4 @@ The watchlist's prices, the chart's latest price and the positions are live:
 each change is shown as it is recorded. The chart's bars and the blotter are
 read again every 30 and 10 seconds.
 
-When the session ends, the desk goes to the sign-in page and comes back to the desk after it.
-
 The desk works at widths from 375 px with no sideways scroll.
