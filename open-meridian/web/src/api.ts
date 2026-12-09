@@ -54,13 +54,19 @@ async function request<T>(route: string, query: Record<string, string>): Promise
       signal: cut.signal,
     });
     // The plugin's host sends a request to sign in once its session ended:
-    // a redirect, which a script cannot follow. The host's own 401 for a
-    // script's request, carrying its marker, is to be read here too once
-    // the dashboard sends it. A 401 with no such marker is not the host's:
-    // a sidecar answers 401 for reasons of its own (a signing key it does
-    // not hold yet), and that is no answer, never a session's end.
+    // a redirect, which a script cannot follow, or, to a script's request,
+    // its own 401 carrying its marker (`signed_out: true`). A 401 with no
+    // such marker is not the host's: a sidecar answers 401 for reasons of
+    // its own (a signing key it does not hold yet), and that is no answer,
+    // never a session's end.
     if (answer.type === 'opaqueredirect' || (answer.status >= 300 && answer.status < 400)) {
       return { state: 'sentToSignIn' };
+    }
+    if (answer.status === 401) {
+      const said = (await answer.json().catch(() => null)) as { signed_out?: unknown } | null;
+      if (said?.signed_out === true) return { state: 'sentToSignIn' };
+      retryAfter(answer);
+      return { state: 'away' };
     }
     if (!answer.ok && answer.status !== 400 && answer.status !== 403) {
       retryAfter(answer);

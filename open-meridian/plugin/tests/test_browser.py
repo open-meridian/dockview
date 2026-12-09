@@ -721,6 +721,15 @@ def failing(how: str):
         elif how == "303":
             # As the dashboard answers a plugin's host once its session ended.
             route.fulfill(status=303, headers={"location": "http://dashboard.invalid/plugins/desk/enter"})
+        elif how == "401-marked":
+            # The plugin host's own answer to a script's request after its
+            # session ended: a 401 carrying its marker.
+            route.fulfill(
+                status=401,
+                content_type="application/json",
+                headers={"cache-control": "no-store"},
+                body='{"signed_out": true, "title": "Signed out", "sentence": "Your session ended."}',
+            )
         elif how == "401":
             # A 401 that carries no marker of the dashboard's: not its answer.
             route.fulfill(status=401, content_type="application/json", body='{"error": "signed out"}')
@@ -811,7 +820,7 @@ def arrivals(page) -> list[str]:
     return gone
 
 
-@pytest.mark.parametrize("how", ["303"])
+@pytest.mark.parametrize("how", ["303", "401-marked"])
 def test_a_session_that_ended_sends_the_window_to_the_desks_address_once_and_never_again(how: str) -> None:
     process, base = serve()
     try:
