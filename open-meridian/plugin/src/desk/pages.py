@@ -337,15 +337,16 @@ async def live_desk(request: meridian.Request) -> Any:
     async def compute(views: Any) -> list[LiveValue]:
         prices = dict(zip(bases, views, strict=False))
         values: list[LiveValue] = []
-        refusal: str | None = None
+        # Asked first, as every read asks it: a view keeps the prices it was
+        # delivered after the entitlement is withdrawn, and none is shown
+        # then. Held `DATASETS_HELD` seconds, so said within that time.
+        refusal = await book.entitlement_refusal() if pairs else ""
         for base, quote in pairs:
             key = f"price:{base}:{quote}"
-            newest = book.newest(prices[base].rows().values(), quote)
+            newest = None if refusal else book.newest(prices[base].rows().values(), quote)
             if newest is not None:
                 values.append(LiveValue.of(key, book.said(newest), [newest]))
                 continue
-            if refusal is None:
-                refusal = await book.entitlement_refusal()
             values.append(LiveValue(key, {"refused": refusal} if refusal else {}, why=refusal or NO_PRICE))
         if accounts:
             for held in holdings(views[-1].rows().values(), accounts):

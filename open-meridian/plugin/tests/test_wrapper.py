@@ -466,6 +466,26 @@ def test_a_person_with_no_account_opens_no_view_of_positions() -> None:
     assert [row for row, _ in sidecar.subscribed] == ["PricesRecorded"], "no account named is never every account"
 
 
+def test_an_entitlement_withdrawn_while_the_channel_is_open_turns_its_prices_into_the_refusal(monkeypatch) -> None:
+    from desk import book
+
+    now = [1000.0]
+    monkeypatch.setattr(book.time, "monotonic", lambda: now[0])
+    pat, sidecar = client(read={"ACC-A"})
+    assert live(pat)["price:INS-EUR:INS-USD"]["f"]["price"] == "1.1534"
+    # Withdrawn: the view still holds the price it was delivered, and the
+    # channel says the refusal the reads say, once the listing is read again.
+    sidecar.entitled = False
+    now[0] += book.DATASETS_HELD
+    said = live(pat)["price:INS-EUR:INS-USD"]
+    assert "not entitled" in said["why"] and said["f"] == {"refused": said["why"]}, said
+    assert live(pat, "")["position:ACC-A:INS-EUR"]["f"]["quantity"] == "100000", "positions are no dataset's"
+    # Entitled again: the price again.
+    sidecar.entitled = True
+    now[0] += book.DATASETS_HELD
+    assert live(pat)["price:INS-EUR:INS-USD"]["f"]["price"] == "1.1534"
+
+
 def test_the_live_channel_says_a_refusal_and_no_price_apart_and_refuses_what_names_no_pair() -> None:
     pat, _ = client(Sidecar(entitled=False), read={"ACC-A"})
     said = live(pat)["price:INS-EUR:INS-USD"]
