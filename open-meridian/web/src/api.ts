@@ -5,9 +5,9 @@
 // - `ok`: its data;
 // - `refused`: the deployment declined it (`{refused: "..."}`), or the desk
 //   asked what the wrapper cannot answer (400, 403): said as a refusal;
-// - `away`: no answer -- the request failed, the answer was an error status
-//   (a timeout's 504, an overload's 503, a gateway's 502 among them), or it
-//   was not JSON. The panel keeps what it shows, marks since when, and asks
+// - `away`: no answer -- the request failed or was not answered in
+//   `TIMEOUT` milliseconds, the answer was an error status (a timeout's 504,
+//   an overload's 503, a gateway's 502 among them), or it was not JSON. The panel keeps what it shows, marks since when, and asks
 //   again by itself (`poll`), no sooner than a `Retry-After` it was given.
 //
 // The dashboard's session ending is no state of a panel: the desk leaves for
@@ -22,6 +22,9 @@ export type Answer<T> =
 let notBefore = 0;
 /** The longest a `Retry-After` is honoured. */
 const RETRY_AFTER_MOST = 300;
+/** How long a request may go unanswered, in milliseconds: a wrapper that
+ * holds the connection and says nothing is no answer. */
+const TIMEOUT = 25_000;
 
 function retryAfter(answer: Response): void {
   const seconds = Number(answer.headers.get('retry-after'));
@@ -33,12 +36,16 @@ type Asked<T> = Answer<T> | { state: 'signedOut' };
 
 async function request<T>(route: string, query: Record<string, string>): Promise<Asked<T>> {
   const params = new URLSearchParams(query).toString();
+  const cut = new AbortController();
+  // The page's own timer, so a test's clock runs it.
+  const late = window.setTimeout(() => cut.abort(), TIMEOUT);
   try {
     const answer = await fetch(`/${route}${params ? `?${params}` : ''}`, {
       credentials: 'same-origin',
       headers: { accept: 'application/json' },
       redirect: 'manual',
       cache: 'no-store',
+      signal: cut.signal,
     });
     // The dashboard's session ended: the request was sent to sign in (a
     // redirect a script cannot follow) or answered 401. Any 401 is read so
@@ -57,6 +64,8 @@ async function request<T>(route: string, query: Record<string, string>): Promise
     return { state: 'ok', data: said };
   } catch {
     return { state: 'away' };
+  } finally {
+    window.clearTimeout(late);
   }
 }
 

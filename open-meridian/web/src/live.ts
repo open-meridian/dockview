@@ -9,9 +9,18 @@
 // `om-live` reads the channel's snapshot, follows its events in order, and
 // after a dropped stream opens it again by itself and reads the snapshot
 // again, so the desk is current again with no reload. While it has no
-// answer the desk keeps the last values, marks since when (`gap`), and asks
-// the wrapper who is asking: where the session has ended, that read sends
-// the desk to sign-in (api.ts).
+// answer the desk keeps the last values and marks since when (`gap`).
+//
+// No answer is each of these, and none needs a reload:
+// - the stream dropped, or the snapshot's read failed (`om-live` says so);
+// - the stream or the snapshot's read is still opening after `OPENING`
+//   milliseconds: a wrapper that holds a connection and says nothing. After
+//   `GIVEN_UP` the channel is opened again, as a read is given up;
+// - the read of who is asking (below) is not answered: an open stream that
+//   has gone silent says nothing itself, and that read does. Once it is
+//   answered again the channel is opened again.
+// The channel is opened again, too, whenever the page is seen again (a tab
+// shown, a laptop woken), since a stream may have died unseen meanwhile.
 //
 // A stream stays open as long as it is delivered to, whoever the person has
 // become since it opened. So while the channel is open the desk asks who is
@@ -51,13 +60,19 @@ const CHANNEL = 'live/desk';
 /** How long the stream may be reconnecting before the gap is marked: a
  * stream an idle proxy closed is open again within a second or two. */
 const RECONNECTING = 5000;
+/** How long the stream or the snapshot's read may be opening before the gap
+ * is marked, and before the channel is opened again. */
+const OPENING = 10_000;
+const GIVEN_UP = 30_000;
 
 let feed: Feed = { values: new Map(), read: false, gap: null };
 const listeners = new Set<() => void>();
 let element: OmLive | null = null;
 let asked: string | null = null;
 let late = 0;
-let stopAsking: (() => void) | null = null;
+let stuck = 0;
+/** The read of who is asking went unanswered, and has not been answered since. */
+let unheard = false;
 let stopReading: (() => void) | null = null;
 /** How often the open channel is asked who is asking, in seconds. */
 const WHO_EVERY = 60;
@@ -70,24 +85,22 @@ function set(next: Feed): void {
   listeners.forEach((l) => l());
 }
 
-function answered(values: ReadonlyMap<string, Value>): void {
+function waitNoLonger(): void {
   window.clearTimeout(late);
+  window.clearTimeout(stuck);
   late = 0;
-  stopAsking?.();
-  stopAsking = null;
+  stuck = 0;
+}
+
+function answered(values: ReadonlyMap<string, Value>): void {
+  waitNoLonger();
   set({ values, read: true, gap: null });
 }
 
 function noAnswer(): void {
   window.clearTimeout(late);
   late = 0;
-  set({ ...feed, gap: gapFrom(feed.gap) });
-  // The session ended, or only away: the stream cannot say which, and this
-  // read can, and leaves. Asked now and every 30 seconds while the gap lasts.
-  stopAsking ??= poll(async () => {
-    await read<object>('me');
-    return true;
-  }, 30);
+  if (!feed.gap) set({ ...feed, gap: gapFrom(feed.gap) });
 }
 
 function applied(delivery: Delivery, onto: ReadonlyMap<string, Value>): Map<string, Value> {
@@ -103,7 +116,23 @@ function follow(live: OmLive): void {
   live.addEventListener('om-state', (e) => {
     const state = (e as CustomEvent).detail.state as string;
     if (state === 'offline') noAnswer();
-    else if (state === 'reconnecting' && !late && !feed.gap) late = window.setTimeout(noAnswer, RECONNECTING);
+    else if (state === 'stopped') waitNoLonger();
+    else if (state === 'live') {
+      // The stream is open and its snapshot read: current.
+      if (feed.read && !unheard) answered(feed.values);
+    } else {
+      // Reconnecting, connecting or catching up: a short while is no gap.
+      if (!late && !feed.gap) late = window.setTimeout(noAnswer, state === 'reconnecting' ? RECONNECTING : OPENING);
+      if (state !== 'reconnecting' && !stuck) {
+        stuck = window.setTimeout(() => {
+          stuck = 0;
+          again();
+        }, GIVEN_UP);
+      }
+    }
+  });
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') again();
   });
 }
 
@@ -151,7 +180,16 @@ function again(): void {
 function watchWho(): void {
   stopWatching ??= poll(async () => {
     const me = await read<{ accounts?: string[] }>('me');
-    if (me.state !== 'ok') return me.state !== 'away';
+    if (me.state === 'away') {
+      unheard = true;
+      noAnswer();
+      return false;
+    }
+    if (unheard) {
+      unheard = false;
+      again();
+    }
+    if (me.state !== 'ok') return true;
     const now = me.data.accounts ?? [];
     const changed = accounts !== null && now.join(',') !== accounts.join(',');
     if (accounts === null || changed) {

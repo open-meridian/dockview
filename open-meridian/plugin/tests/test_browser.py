@@ -25,6 +25,7 @@ from __future__ import annotations
 
 import os
 import re
+import signal
 import socket
 import subprocess
 import sys
@@ -1096,6 +1097,79 @@ def test_an_account_taken_from_the_person_leaves_the_positions_and_the_blotter_w
             assert page.locator("[data-panel=blotter] [data-accounts]").get_attribute("data-accounts") == "ACC-A"
             show(page, "positions")
             soon(page, f"{held}.includes('ACC-A') && !{held}.includes('ACC-B')")
+            assert page.evaluate("window.__opened") == 1
+            browser.close()
+    finally:
+        process.kill()
+
+
+# ── A wrapper that holds its answers ───────────────────────────────────────
+
+
+def test_a_wrapper_that_holds_every_answer_marks_the_gap_in_every_panel_and_the_desk_is_current_again_after() -> None:
+    process, base = serve()
+    try:
+        with playwright.sync_playwright() as p:
+            browser = p.chromium.launch()
+            page = browser.new_page(viewport={"width": 1280, "height": 860})
+            page.clock.install()
+            last = opened(page, base)
+            # The wrapper stops: its connections stay up, the stream among
+            # them, and nothing is answered or refused.
+            process.send_signal(signal.SIGSTOP)
+            pass_time(page, 10)
+            chart = page.locator(CHART)
+            assert re.search(r"No answer since \d\d:\d\d:\d\dZ; last bars shown", chart.inner_text()), chart.inner_text()
+            assert chart.locator("[data-last-bar]").get_attribute("data-last-bar") == last
+            assert page.locator("[data-panel=blotter] .away").count() == 1, "the blotter marks no gap"
+            assert page.locator("[data-panel=watchlist] .away").count() == 1, "the watchlist marks no gap"
+            assert page.locator(f"{QUOTE} .price").inner_text() == "1.1534"
+            assert "Refused" not in page.locator(".desk").inner_text()
+            # It answers again, with a later price and a later bar.
+            process.send_signal(signal.SIGCONT)
+            tell(base, "bar")
+            tell(base, "price?amount=1.1600")
+            until(page, f"document.querySelector(\"{CHART} [data-last-bar]\").dataset.lastBar > '{last}'")
+            until(page, f"document.querySelector(\"{QUOTE} .price\").innerText === '1.1600'")
+            until(page, "document.querySelectorAll('.away').length === 0")
+            assert page.evaluate("window.__opened") == 1, "the page was loaded again"
+            browser.close()
+    finally:
+        process.kill()
+
+
+def test_the_channel_is_read_again_when_the_page_is_seen_again_and_a_read_never_answered_is_given_up() -> None:
+    process, base = serve()
+    try:
+        with playwright.sync_playwright() as p:
+            browser = p.chromium.launch()
+            page = browser.new_page(viewport={"width": 1280, "height": 860})
+            page.clock.install()
+            opened(page, base)
+            held: list = []
+            snapshot = re.compile(r"/live/desk\?")
+
+            def hold(route) -> None:
+                held.append(route)  # the snapshot's read is never answered
+
+            page.route(snapshot, hold)
+            # The page is seen again, as after a night's sleep: the channel is read again.
+            page.evaluate("document.dispatchEvent(new Event('visibilitychange'))")
+            for _ in range(50):
+                if held:
+                    break
+                page.wait_for_timeout(100)
+            assert len(held) == 1, "becoming visible read the channel's snapshot no further time"
+            assert page.locator(".away").count() == 0
+            # Still reading after a short while: the gap is marked, the last price kept.
+            page.clock.run_for(12_000)
+            soon(page, "document.querySelectorAll('[data-panel=watchlist] .away').length === 1")
+            assert page.locator(f"{QUOTE} .price").inner_text() == "1.1534"
+            # The read never answered is given up and the channel opened again.
+            page.unroute(snapshot, hold)
+            tell(base, "price?amount=1.1600")
+            until(page, f"document.querySelector(\"{QUOTE} .price\").innerText === '1.1600'", minutes=1)
+            until(page, "document.querySelectorAll('.away').length === 0", minutes=1)
             assert page.evaluate("window.__opened") == 1
             browser.close()
     finally:
