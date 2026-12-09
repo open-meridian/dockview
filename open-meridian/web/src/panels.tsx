@@ -6,7 +6,7 @@ import { gapFrom, poll, priceKey, read } from './api';
 import type { Gap, Latest, Pair, Row } from './api';
 import { Away } from './away';
 import { positions, useAccounts, useFeed } from './live';
-import { open, pick, sayMissing, unwatch, useDesk, watch } from './store';
+import { FULL, open, pick, sayMissing, unwatch, useDesk, watch } from './store';
 import { ChartView } from './chart';
 import { dayAndClock } from './when';
 
@@ -300,8 +300,8 @@ export function Watchlist() {
     const { found, said: why } = await lookUp(query);
     setSaid(why);
     if (found) {
-      watch(found);
-      setAsked('');
+      if (watch(found)) setAsked('');
+      else setSaid(FULL);
     }
   };
 
@@ -386,7 +386,8 @@ export function Picker() {
     setSaid('Looking it up…');
     const { found, said: why } = await lookUp(query);
     setSaid(why);
-    if (found) pick(found);
+    // Charted either way; watched too where the watchlist has room.
+    if (found && !pick(found)) setSaid(FULL);
   };
 
   useEffect(() => {

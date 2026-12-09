@@ -16,6 +16,12 @@ import { show } from './live';
  * - `off`: the storage is blocked, or the person unknown: nothing kept. */
 type Saved = 'waiting' | 'fresh' | 'kept' | 'off';
 
+/** The most the watchlist holds: the live channel carries 100 pairs, the
+ * watched and the one charted. */
+export const WATCHED_MOST = 99;
+/** What is said where one more is not added. */
+export const FULL = `The watchlist holds at most ${WATCHED_MOST} instruments. Remove one to add another.`;
+
 interface State {
   picked: Pair | null;
   watched: Pair[];
@@ -106,7 +112,8 @@ export function restore(host: string, subject: string): void {
     held = [];
   }
   saved = 'kept';
-  set({ ...state, watched: Array.isArray(held) ? held.filter(isPair) : [] });
+  // A list kept longer than the watchlist holds is cut to what it holds.
+  set({ ...state, watched: Array.isArray(held) ? held.filter(isPair).slice(0, WATCHED_MOST) : [] });
 }
 
 /** Reads who is asking, and restores their watchlist; asked again until it
@@ -125,9 +132,14 @@ export function startKeeping(): void {
 
 const watching = (pair: Pair) => state.watched.some((p) => p.label === pair.label);
 
-/** Charts a pair, and watches it. */
-export function pick(pair: Pair): void {
-  set({ picked: pair, watched: watching(pair) ? state.watched : [...state.watched, pair], missing: '' });
+const full = () => state.watched.length >= WATCHED_MOST;
+
+/** Charts a pair, and watches it where the watchlist has room. Answers
+ * whether it is watched. */
+export function pick(pair: Pair): boolean {
+  const add = !watching(pair) && !full();
+  set({ picked: pair, watched: add ? [...state.watched, pair] : state.watched, missing: '' });
+  return watching(pair);
 }
 
 /** The desk's opening pair: charted, and watched only where no list is kept
@@ -137,9 +149,13 @@ export function open(pair: Pair): void {
   else set({ ...state, picked: pair, missing: '' });
 }
 
-/** Watches a pair without charting it. */
-export function watch(pair: Pair): void {
-  if (!watching(pair)) set({ ...state, watched: [...state.watched, pair], missing: '' });
+/** Watches a pair without charting it. Answers whether it is watched: not
+ * where the watchlist is full. */
+export function watch(pair: Pair): boolean {
+  if (watching(pair)) return true;
+  if (full()) return false;
+  set({ ...state, watched: [...state.watched, pair], missing: '' });
+  return true;
 }
 
 export function sayMissing(missing: string): void {

@@ -1337,3 +1337,42 @@ def test_who_is_asking_answered_403_as_the_page_opens_leaves_the_kept_watchlist_
             browser.close()
     finally:
         process.kill()
+
+
+def test_a_watchlist_past_what_the_channel_carries_is_cut_and_says_so_where_one_more_is_added() -> None:
+    process, base = serve()
+    try:
+        with playwright.sync_playwright() as p:
+            browser = p.chromium.launch()
+            page = browser.new_page(viewport={"width": 1280, "height": 860})
+            opened(page, base)
+            # A list of 101 kept in the browser, as one kept before the desk held a limit.
+            page.evaluate(
+                """() => {
+                    const kept = [{label: 'EUR/USD', base: 'INS-EUR', quote: 'INS-USD', description: '', identifiers: []}];
+                    for (let n = 1; n <= 100; n++) {
+                        const code = 'X' + String(n).padStart(2, '0');
+                        kept.push({label: code + '/JPY', base: 'INS-' + code, quote: 'INS-JPY', description: '', identifiers: []});
+                    }
+                    localStorage.setItem('meridian.desk.watchlist:' + location.host + ':local|pat', JSON.stringify(kept));
+                }"""
+            )
+            page.reload()
+            page.wait_for_selector(f"{QUOTE} .price", timeout=30_000)
+            assert len(watched(page)) == 99, "the watchlist holds more than the channel carries with the pair charted"
+            assert page.locator(f"{QUOTE} .price").inner_text() == "1.1534"
+            page.wait_for_timeout(6_000)
+            assert page.locator(".away").count() == 0, "a list too long is shown as no answer"
+            # One more is not added, and the field says why.
+            page.fill("#watch-add", "EUR/GBP")
+            page.click(".watch-add button")
+            soon(page, "document.querySelector('[data-said]')?.innerText.includes('at most 99')")
+            assert len(watched(page)) == 99 and "EUR/GBP" not in watched(page)
+            # With one removed there is room.
+            page.locator("[data-panel=watchlist] tr[data-pair='X01/JPY'] button[data-action=unwatch]").click()
+            page.click(".watch-add button")
+            page.wait_for_selector("[data-panel=watchlist] tr[data-pair='EUR/GBP'] .price", timeout=10_000)
+            assert page.locator(".away").count() == 0
+            browser.close()
+    finally:
+        process.kill()
