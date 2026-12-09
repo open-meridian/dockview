@@ -161,10 +161,6 @@ button.ghost {
   background: var(--warn-wash);
 }
 
-.away a {
-  color: var(--accent);
-}
-
 .table-wrap {
   overflow: auto;
   min-width: 0;

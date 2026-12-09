@@ -1,24 +1,21 @@
 // The wrapper's read routes, on the plugin's own origin. Every one is a GET;
 // the desk sends no change.
 //
-// A read ends one of four ways, and a panel shows each apart:
+// A read ends one of three ways, and a panel shows each apart:
 // - `ok`: its data;
 // - `refused`: the deployment declined it (`{refused: "..."}`), or the desk
 //   asked what the wrapper cannot answer (400, 403): said as a refusal;
-// - `signedOut`: the dashboard's session ended, so the request was sent to
-//   sign in (a redirect a script cannot follow) or answered 401. Any 401 is
-//   read so for now; once the dashboard's 401 carries its host marker, this
-//   is to key on that. The panel keeps what it shows, says so with the way
-//   to sign in again, and keeps asking;
 // - `away`: no answer -- the request failed, the answer was an error status
 //   (a timeout's 504, an overload's 503, a gateway's 502 among them), or it
 //   was not JSON. The panel keeps what it shows, marks since when, and asks
 //   again by itself (`poll`), no sooner than a `Retry-After` it was given.
+//
+// The dashboard's session ending is no state of a panel: the desk leaves for
+// sign-in (`sessionEnded`), so no window stays open on data that has stopped.
 
 export type Answer<T> =
   | { state: 'ok'; data: T }
   | { state: 'refused'; why: string }
-  | { state: 'signedOut' }
   | { state: 'away' };
 
 /** Before when no read is tried again: the last `Retry-After` given. */
@@ -31,7 +28,10 @@ function retryAfter(answer: Response): void {
   if (Number.isFinite(seconds) && seconds > 0) notBefore = Date.now() + Math.min(seconds, RETRY_AFTER_MOST) * 1000;
 }
 
-export async function ask<T>(route: string, query: Record<string, string> = {}): Promise<Answer<T>> {
+/** What one request came to: an answer, or the sign that the session ended. */
+type Asked<T> = Answer<T> | { state: 'signedOut' };
+
+async function request<T>(route: string, query: Record<string, string>): Promise<Asked<T>> {
   const params = new URLSearchParams(query).toString();
   try {
     const answer = await fetch(`/${route}${params ? `?${params}` : ''}`, {
@@ -40,6 +40,10 @@ export async function ask<T>(route: string, query: Record<string, string> = {}):
       redirect: 'manual',
       cache: 'no-store',
     });
+    // The dashboard's session ended: the request was sent to sign in (a
+    // redirect a script cannot follow) or answered 401. Any 401 is read so
+    // for now; once the dashboard's 401 carries its host marker, this is to
+    // key on that.
     if (answer.type === 'opaqueredirect' || (answer.status >= 300 && answer.status < 400) || answer.status === 401) {
       return { state: 'signedOut' };
     }
@@ -56,20 +60,58 @@ export async function ask<T>(route: string, query: Record<string, string> = {}):
   }
 }
 
+/** The read of who is asking: the one that confirms a session has ended. */
+const WHO = 'api/me';
+/** This page has been answered since it loaded: the person was signed in. */
+let answered = false;
+/** This page has left for sign-in: it does so once. */
+let left = false;
+let confirming: Promise<boolean> | null = null;
+
+/** The session ended, as the read of who is asking says too: one read, so a
+ * single route answering 401 for a reason of its own sends nobody away. */
+function confirmed(): Promise<boolean> {
+  confirming ??= request<object>(WHO, {})
+    .then((me) => me.state === 'signedOut')
+    .finally(() => {
+      confirming = null;
+    });
+  return confirming;
+}
+
+/** The dashboard's session has ended: the whole window goes to the desk's
+ * own address, which the host routes through sign-in, and the person is
+ * back on the desk after it. Once for a page, and only for a page that has
+ * been answered: one that opens after sign-in and is still told so stays,
+ * marks the gap and keeps asking, so nothing loops. */
+function sessionEnded(): void {
+  if (left || !answered) return;
+  left = true;
+  window.open('/', '_top');
+}
+
+export async function ask<T>(route: string, query: Record<string, string> = {}): Promise<Answer<T>> {
+  const asked = await request<T>(route, query);
+  if (asked.state !== 'signedOut') {
+    if (asked.state !== 'away') answered = true;
+    return asked;
+  }
+  if (route === WHO || (await confirmed())) sessionEnded();
+  return { state: 'away' };
+}
+
 /** A read route of the wrapper's (`/api/...`). */
 export const read = <T,>(route: string, query: Record<string, string> = {}): Promise<Answer<T>> =>
   ask<T>(`api/${route}`, query);
 
-/** Since when a panel has had no answer, and whether the person is signed
- * out; null while it is answered. */
+/** Since when a panel has had no answer; null while it is answered. */
 export interface Gap {
   since: string;
-  signedOut: boolean;
 }
 
 /** A gap begun now, or the one already open. */
-export function gapFrom(held: Gap | null, answer: { state: string }): Gap {
-  return { since: held?.since ?? new Date().toISOString(), signedOut: answer.state === 'signedOut' };
+export function gapFrom(held: Gap | null): Gap {
+  return held ?? { since: new Date().toISOString() };
 }
 
 /** The first wait before asking again after no answer; doubled each time,

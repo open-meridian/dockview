@@ -14,4 +14,3 @@
   deployment admin grants accounts.
 - **No bars**: the lake holds none of that instrument yet at any bar length, in the chart's window of its last 500 bars of each. The chart asks again every 30 seconds.
 - **"No answer since 16:11:05Z; last bars shown."**: the desk's reads or its live prices and positions are not being answered. It keeps what it last showed, asks again by itself, and removes the line once it is answered; no reload is needed.
-- **"Signed out."**: your dashboard session ended. Follow "Sign in again"; the desk keeps trying meanwhile.

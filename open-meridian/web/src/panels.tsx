@@ -97,8 +97,8 @@ export function Blotter() {
           'blotter',
           since.current ? { since: since.current } : {},
         );
-        if (answer.state === 'away' || answer.state === 'signedOut') {
-          setGap((held) => gapFrom(held, answer));
+        if (answer.state === 'away') {
+          setGap(gapFrom);
           return false;
         }
         setGap(null);
@@ -228,8 +228,7 @@ async function lookUp(query: string): Promise<{ found?: Pair; said: string; unan
   const answer = await read<{ found: Pair | null; missing?: string }>('lookup', { q: query });
   if (answer.state === 'refused') return { said: answer.why };
   if (answer.state !== 'ok') {
-    const said = answer.state === 'signedOut' ? 'Signed out: sign in again to look it up.' : 'No answer; try again.';
-    return { said, unanswered: true };
+    return { said: 'No answer; try again.', unanswered: true };
   }
   if (!answer.data.found) {
     const missing = answer.data.missing ?? '';
@@ -309,7 +308,7 @@ export function Watchlist() {
       <header className="panel-head">
         <span>Watchlist</span>
         <span className="muted line" title="Latest price, as the lake records it">
-          Latest price, live
+          Latest price, as recorded
         </span>
         <form
           className="watch-add"

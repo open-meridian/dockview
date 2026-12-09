@@ -97,8 +97,8 @@ export function ChartView({ pair }: { pair: Pair }) {
     // them once it answers. Asked again sooner after no answer.
     const stop = poll(async () => {
       const answer = await read<{ intervals: string[] }>('intervals', pairQuery(pair));
-      if (answer.state === 'away' || answer.state === 'signedOut') {
-        setGap((held) => gapFrom(held, answer));
+      if (answer.state === 'away') {
+        setGap(gapFrom);
         return false;
       }
       setGap(null);
@@ -132,9 +132,9 @@ export function ChartView({ pair }: { pair: Pair }) {
     let drawn = '';
     const stop = poll(async () => {
       const answer = await barsFor(pair, interval);
-      if (answer.state === 'away' || answer.state === 'signedOut') {
+      if (answer.state === 'away') {
         // The bars drawn stay drawn.
-        setGap((held) => gapFrom(held, answer));
+        setGap(gapFrom);
         return false;
       }
       setGap(null);

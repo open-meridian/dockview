@@ -116,7 +116,7 @@ export function startKeeping(): void {
   show(state.picked ? [...state.watched, state.picked] : state.watched);
   poll(async () => {
     const me = await read<{ subject?: string }>('me');
-    if (me.state === 'away' || me.state === 'signedOut') return false;
+    if (me.state === 'away') return false;
     restore(window.location.host, me.state === 'ok' ? (me.data.subject ?? '') : '');
     return true;
   }, 30, true);

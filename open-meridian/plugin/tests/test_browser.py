@@ -716,6 +716,9 @@ def failing(how: str):
         elif how == "303":
             # As the dashboard answers a plugin's host once its session ended.
             route.fulfill(status=303, headers={"location": "http://dashboard.invalid/plugins/desk/enter"})
+        elif how == "401":
+            # As it is to answer a script's request then.
+            route.fulfill(status=401, content_type="application/json", body='{"error": "signed out"}')
         else:
             route.fulfill(status=int(how), content_type="text/plain", body="The page failed; the plugin's log says why.")
 
@@ -753,7 +756,7 @@ def test_the_watchlist_and_positions_follow_the_live_channel_and_poll_nothing() 
         process.kill()
 
 
-@pytest.mark.parametrize("how", ["500", "abort", "303"])
+@pytest.mark.parametrize("how", ["500", "abort"])
 def test_reads_failing_for_ten_minutes_keep_the_last_data_mark_the_gap_and_recover_with_no_reload(how: str) -> None:
     process, base = serve()
     try:
@@ -773,10 +776,7 @@ def test_reads_failing_for_ten_minutes_keep_the_last_data_mark_the_gap_and_recov
             assert chart.get_attribute("data-gap-since"), "the chart marks no gap"
             said = chart.inner_text()
             assert "Refused" not in said, said
-            if how == "303":
-                assert "Signed out" in said and chart.locator("a[data-action=sign-in]").count() == 1, said
-            else:
-                assert re.search(r"No answer since \d\d:\d\d:\d\dZ; last bars shown", said), said
+            assert re.search(r"No answer since \d\d:\d\d:\d\dZ; last bars shown", said), said
             # The blotter keeps its rows and says the same.
             blotter = page.locator("[data-panel=blotter]")
             assert blotter.locator("tbody tr").count() == rows
@@ -792,8 +792,109 @@ def test_reads_failing_for_ten_minutes_keep_the_last_data_mark_the_gap_and_recov
             until(page, f"document.querySelector(\"{CHART}\").dataset.gapSince === ''")
             until(page, "document.querySelectorAll('[data-panel=blotter] .away').length === 0")
             assert "No answer" not in page.locator(".desk").inner_text()
-            assert "Signed out" not in page.locator(".desk").inner_text()
             assert page.evaluate("window.__opened") == 1, "the page was loaded again"
+            browser.close()
+    finally:
+        process.kill()
+
+
+def arrivals(page) -> list[str]:
+    """Every time the whole window goes to an address, listed as it happens:
+    the desk's own address once for the page's opening."""
+    gone: list[str] = []
+    page.on("framenavigated", lambda frame: frame == page.main_frame and gone.append(frame.url))
+    return gone
+
+
+@pytest.mark.parametrize("how", ["303", "401"])
+def test_a_session_that_ended_sends_the_window_to_the_desks_address_once_and_never_again(how: str) -> None:
+    process, base = serve()
+    try:
+        with playwright.sync_playwright() as p:
+            browser = p.chromium.launch()
+            page = browser.new_page(viewport={"width": 1280, "height": 860})
+            page.clock.install()
+            gone = arrivals(page)
+            opened(page, base)
+            assert gone == [base + "/"], gone
+            # The session ends: every request of the desk's script is sent to
+            # sign in, or answered 401. The window goes to the desk's own
+            # address, which the host would route through sign-in.
+            fail = failing(how)
+            page.route(SCRIPTED, fail)
+            for _ in range(60):
+                if len(gone) > 1:
+                    break
+                page.clock.run_for(2_000)
+                page.wait_for_timeout(100)
+            assert gone == [base + "/"] * 2, f"the window never left for the desk's address: {gone}"
+            page.wait_for_selector(".desk", timeout=30_000)
+            assert page.evaluate("window.__opened") is None, "the desk stayed open on the page it had"
+            # Signed in again and still told so: the desk stays, marks the gap
+            # and keeps asking; the window goes nowhere a second time.
+            pass_time(page, 10)
+            assert gone == [base + "/"] * 2, f"the window left again: {gone}"
+            show(page, "blotter")
+            until(page, "document.querySelectorAll('[data-panel=blotter] .away').length === 1")
+            said = page.locator(".desk").inner_text()
+            assert "No answer since" in said and "Signed out" not in said and "Refused" not in said, said
+            assert page.locator("a[data-action=sign-in]").count() == 0
+            shot(page, f"desk-session-ended-still-unanswered-{how}")
+            # Answered again: current with no reload, and the gap gone.
+            page.evaluate("window.__opened = 2")
+            page.unroute(SCRIPTED, fail)
+            until(page, f"document.querySelector(\"{CHART} [data-last-bar]\")?.dataset.lastBar > ''")
+            until(page, "document.querySelectorAll('.away').length === 0")
+            assert page.evaluate("window.__opened") == 2 and gone == [base + "/"] * 2, gone
+            browser.close()
+    finally:
+        process.kill()
+
+
+def test_one_route_answering_401_while_the_person_is_signed_in_sends_nobody_away() -> None:
+    process, base = serve()
+    try:
+        with playwright.sync_playwright() as p:
+            browser = p.chromium.launch()
+            page = browser.new_page(viewport={"width": 1280, "height": 860})
+            page.clock.install()
+            gone = arrivals(page)
+            last = opened(page, base)
+            asked: list[str] = []
+            page.on("request", lambda r: asked.append(r.url))
+            page.route(re.compile(r"/api/bars"), failing("401"))
+            pass_time(page, 10)
+            assert gone == [base + "/"], f"the window left: {gone}"
+            assert page.evaluate("window.__opened") == 1
+            assert any("/api/me" in url for url in asked), "who is asking was never read"
+            chart = page.locator(CHART)
+            assert chart.locator("[data-last-bar]").get_attribute("data-last-bar") == last
+            assert re.search(r"No answer since \d\d:\d\d:\d\dZ; last bars shown", chart.inner_text())
+            assert page.locator("[data-panel=blotter] .away").count() == 0, "the blotter is answered"
+            browser.close()
+    finally:
+        process.kill()
+
+
+def test_a_session_that_ended_closes_a_popped_out_window() -> None:
+    process, base = serve()
+    try:
+        with playwright.sync_playwright() as p:
+            browser = p.chromium.launch()
+            page = browser.new_page(viewport={"width": 1280, "height": 860})
+            gone = arrivals(page)
+            opened(page, base)
+            with page.expect_popup() as popup:
+                page.click("button[data-action=popout]")
+            out = popup.value
+            out.wait_for_selector("[data-panel]", timeout=10_000)
+            page.route(SCRIPTED, failing("401"))
+            for _ in range(600):
+                if len(gone) > 1 and out.is_closed():
+                    break
+                page.wait_for_timeout(100)
+            assert gone == [base + "/"] * 2, f"the window never left for the desk's address: {gone}"
+            assert out.is_closed(), "the popped-out window stayed open"
             browser.close()
     finally:
         process.kill()
@@ -838,11 +939,11 @@ def test_the_wrapper_gone_for_ten_minutes_drops_the_stream_and_the_desk_is_curre
         process.kill()
 
 
-@pytest.mark.parametrize("how", ["gone", "303"])
-def test_the_gap_and_the_signed_out_line_at_each_width_with_no_sideways_scroll(how: str) -> None:
-    name = "signed-out" if how == "303" else "no-answer"
-    # Signed out, the reads say so; the wrapper gone, the stream's panels too.
-    panels = ("blotter",) if how == "303" else ("blotter", "watchlist", "positions")
+@pytest.mark.parametrize("how", ["gone", "401"])
+def test_the_gap_line_at_each_width_with_no_sideways_scroll(how: str) -> None:
+    # The wrapper gone; or a session that ended, the window back on the desk
+    # after sign-in and its requests still answered 401.
+    name = "no-answer" if how == "gone" else "session-ended-still-unanswered"
     with playwright.sync_playwright() as p:
         browser = p.chromium.launch()
         for width in WIDTHS:
@@ -850,25 +951,36 @@ def test_the_gap_and_the_signed_out_line_at_each_width_with_no_sideways_scroll(h
             try:
                 page = browser.new_page(viewport={"width": width, "height": 860})
                 page.clock.install()
+                gone = arrivals(page)
                 opened(page, base, beside=width >= 768)
                 if how == "gone":
                     process.kill()
                     process.wait()
+                    until(page, f"document.querySelector(\"{CHART}\").dataset.gapSince !== ''")
+                    assert "No answer since" in page.locator(f"{CHART} .away").inner_text()
                 else:
                     page.route(SCRIPTED, failing(how))
-                until(page, f"document.querySelector(\"{CHART}\").dataset.gapSince !== ''")
-                line = page.locator(f"{CHART} .away")
-                assert ("Signed out" if how == "303" else "No answer since") in line.inner_text()
+                    for _ in range(60):
+                        if len(gone) > 1:
+                            break
+                        page.clock.run_for(2_000)
+                        page.wait_for_timeout(100)
+                    assert gone == [base + "/"] * 2, gone
+                    page.wait_for_selector(".desk", timeout=30_000)
+                    pass_time(page, 1)
                 wide, room = sideways(page)
-                assert wide <= room, f"{wide}px wide in {room}px at {width} with the chart's line"
+                assert wide <= room, f"{wide}px wide in {room}px at {width} with the chart's tab"
                 shot(page, f"desk-{name}-chart-{width}")
-                for panel in panels:
+                for panel in ("blotter", "watchlist", "positions"):
                     if width < 768 or panel == "positions":
                         show(page, panel)
                     until(page, f"document.querySelectorAll('[data-panel={panel}] .away').length > 0")
+                    line = page.locator(f"[data-panel={panel}] .away").first.inner_text()
+                    assert "No answer since" in line and "Signed out" not in line, line
                     wide, room = sideways(page)
                     assert wide <= room, f"{wide}px wide in {room}px at {width} with the {panel}'s line"
                     shot(page, f"desk-{name}-{panel}-{width}")
+                assert gone == [base + "/"] * (1 if how == "gone" else 2), gone
                 page.close()
             finally:
                 process.kill()

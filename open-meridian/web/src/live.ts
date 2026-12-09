@@ -10,7 +10,8 @@
 // after a dropped stream opens it again by itself and reads the snapshot
 // again, so the desk is current again with no reload. While it has no
 // answer the desk keeps the last values, marks since when (`gap`), and asks
-// the wrapper who is asking, to say so where the person is signed out.
+// the wrapper who is asking: where the session has ended, that read sends
+// the desk to sign-in (api.ts).
 //
 // Where no kit is served, the snapshot is read every 15 seconds instead.
 import { useSyncExternalStore } from 'react';
@@ -65,15 +66,15 @@ function answered(values: ReadonlyMap<string, Value>): void {
   set({ values, read: true, gap: null });
 }
 
-function noAnswer(state: 'away' | 'signedOut' = 'away'): void {
+function noAnswer(): void {
   window.clearTimeout(late);
   late = 0;
-  set({ ...feed, gap: gapFrom(feed.gap, { state }) });
-  // Signed out, or only away: asked now and every 30 seconds until answered.
+  set({ ...feed, gap: gapFrom(feed.gap) });
+  // The session ended, or only away: the stream cannot say which, and this
+  // read can, and leaves. Asked now and every 30 seconds while the gap lasts.
   stopAsking ??= poll(async () => {
-    const me = await read<object>('me');
-    if (feed.gap) set({ ...feed, gap: gapFrom(feed.gap, me) });
-    return me.state !== 'away';
+    await read<object>('me');
+    return true;
   }, 30);
 }
 
@@ -120,7 +121,7 @@ function target(pairs: string): void {
     const answer = await ask<Delivery>(CHANNEL, { pairs });
     if (asked !== pairs) return true;
     if (answer.state === 'ok') answered(applied(answer.data, new Map()));
-    else noAnswer(answer.state === 'signedOut' ? 'signedOut' : 'away');
+    else noAnswer();
     return answer.state === 'ok';
   }, 15);
 }
