@@ -10,7 +10,8 @@ under `/.meridian/ui/<version>/` (fixtures/kit, meridian-ui's
 src/components/om-live.js and src/lib/url.js, unchanged). And it takes what
 a test tells the stand-in, under `/__standin/`: `price?amount=`, a later
 price of EUR in USD; `position?account=&instrument=&quantity=`, a position
-changed; `bar`, one more day of bars.
+changed; `bar`, one more day of bars; `accounts?read=`, the accounts the
+person may read from then on, as a deployment admin changes them.
 
     DESK_WEB=<built front end> python tests/dev.py [port]
 """
@@ -45,9 +46,12 @@ def main() -> None:
     use(sidecar.bind(Book()))
     pages.web = Path(os.environ["DESK_WEB"])
     accounts = [a for a in os.environ.get("DESK_ACCOUNTS", "ACC-A").split(",") if a]
-    header = caller_header(
-        os.environ.get("DESK_LEVEL", "read"), read=accounts, subject="local|pat", display_name="Pat Example"
-    ).encode()
+    level = os.environ.get("DESK_LEVEL", "read")
+
+    def caller(read: list[str]) -> bytes:
+        return caller_header(level, read=read, subject="local|pat", display_name="Pat Example").encode()
+
+    header = [caller(accounts)]
     app = pages.app(sidecar)
 
     kit = Path(__file__).parent / "fixtures" / "kit"
@@ -74,8 +78,10 @@ def main() -> None:
                     sidecar.position(asked["account"], asked["instrument"], asked["quantity"])
                 elif told == "bar":
                     sidecar.bar()
+                elif told == "accounts":
+                    header[0] = caller([a for a in asked.get("read", "").split(",") if a])
                 return await said(send, 200, b"told", "text/plain")
-            scope = dict(scope, headers=[*scope["headers"], (b"meridian-caller", header)])
+            scope = dict(scope, headers=[*scope["headers"], (b"meridian-caller", header[0])])
         await app(scope, receive, send)
 
     async def run() -> None:

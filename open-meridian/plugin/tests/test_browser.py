@@ -1033,3 +1033,70 @@ def test_where_no_kit_is_served_the_channels_snapshot_is_read_instead() -> None:
             browser.close()
     finally:
         process.kill()
+
+
+# ── The open channel is asked who is asking ────────────────────────────────
+
+
+def close_panel(page, panel: str) -> None:
+    """Closes a panel by its tab's own control."""
+    tab = page.locator(".dv-tab", has_text={"picker": "Instrument"}.get(panel, panel.capitalize())).first
+    tab.click()
+    tab.locator(".dv-default-tab-action").click()
+    page.wait_for_selector(f"[data-panel={panel}]", state="detached", timeout=5_000)
+
+
+def test_a_session_that_ended_is_seen_with_only_the_live_panels_open_and_the_stream_still_delivering() -> None:
+    process, base = serve()
+    try:
+        with playwright.sync_playwright() as p:
+            browser = p.chromium.launch()
+            page = browser.new_page(viewport={"width": 1280, "height": 860})
+            page.clock.install()
+            gone = arrivals(page)
+            opened(page, base)
+            # Only the watchlist and the positions stay: nothing is read on a timer.
+            for panel in ("blotter", "chart", "picker"):
+                close_panel(page, panel)
+            # The session ends: every request is sent to sign in. The stream
+            # that is open stays open, and prices keep coming over it.
+            page.route(SCRIPTED, failing("303"))
+            for tick in range(150):
+                if len(gone) > 1:
+                    break
+                if tick % 10 == 0:
+                    tell(base, f"price?amount=1.16{tick // 10:02d}")
+                page.clock.run_for(2_000)
+                page.wait_for_timeout(50)
+            assert gone == [base + "/"] * 2, f"in five minutes the window never left for the desk's address: {gone}"
+            browser.close()
+    finally:
+        process.kill()
+
+
+def test_an_account_taken_from_the_person_leaves_the_positions_and_the_blotter_within_a_minute() -> None:
+    process, base = serve(accounts="ACC-A,ACC-B")
+    try:
+        with playwright.sync_playwright() as p:
+            browser = p.chromium.launch()
+            page = browser.new_page(viewport={"width": 1280, "height": 860})
+            page.clock.install()
+            opened(page, base)
+            show(page, "positions")
+            page.wait_for_selector("[data-panel=positions] tbody tr", timeout=10_000)
+            held = "(document.querySelector('[data-panel=positions] tbody')?.innerText ?? '')"
+            assert "ACC-B" in page.evaluate(held)
+            show(page, "blotter")
+            rows = "(document.querySelector('[data-panel=blotter] tbody')?.innerText ?? '')"
+            soon(page, f"{rows}.includes('ACC-B')")
+            # A deployment admin takes ACC-B from the person; the stream stays open.
+            tell(base, "accounts?read=ACC-A")
+            pass_time(page, 1.5)
+            assert "ACC-B" not in page.evaluate(rows), "the blotter keeps the rows of an account taken away"
+            assert page.locator("[data-panel=blotter] [data-accounts]").get_attribute("data-accounts") == "ACC-A"
+            show(page, "positions")
+            soon(page, f"{held}.includes('ACC-A') && !{held}.includes('ACC-B')")
+            assert page.evaluate("window.__opened") == 1
+            browser.close()
+    finally:
+        process.kill()

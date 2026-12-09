@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from 'react';
 import { gapFrom, poll, priceKey, read } from './api';
 import type { Gap, Latest, Pair, Row } from './api';
 import { Away } from './away';
-import { positions, useFeed } from './live';
+import { positions, useAccounts, useFeed } from './live';
 import { open, pick, sayMissing, unwatch, useDesk, watch } from './store';
 import { ChartView } from './chart';
 import { dayAndClock } from './when';
@@ -70,56 +70,58 @@ const rowKey = (r: Row) => `${r.kind}:${r.id}`;
 
 export function Blotter() {
   const [rows, setRows] = useState<Row[]>([]);
-  const [accounts, setAccounts] = useState<string[] | null>(null);
+  const accounts = useAccounts();
   const [problem, setProblem] = useState('');
   const [gap, setGap] = useState<Gap | null>(null);
   const [checked, setChecked] = useState('');
   const since = useRef('');
 
-  useEffect(
-    () =>
-      poll(async () => {
-        const me = await read<{ accounts: string[] }>('me');
-        if (me.state !== 'ok') return false;
-        setAccounts(me.data.accounts ?? []);
-        return true;
-      }, 30, true),
-    [],
-  );
+  // The accounts the rows were first read for. Once they change every row
+  // is read again, cut to the accounts the person may read now, so none of
+  // an account taken away stays.
+  const cut = accounts?.join(',') ?? null;
+  const first = useRef<string | null>(null);
+  if (first.current === null) first.current = cut;
+  const readFor = cut !== null && cut !== first.current ? cut : '';
 
   // Read every 10 seconds, what changed since the last read: the reporting
   // role is not delivered placements, so the blotter is not on the live
   // channel. With no answer the rows stay, and the read is tried again.
-  useEffect(
-    () =>
-      poll(async () => {
-        const answer = await read<{ rows: Row[]; since: string; changed_only: boolean }>(
-          'blotter',
-          since.current ? { since: since.current } : {},
-        );
-        if (answer.state === 'away') {
-          setGap(gapFrom);
-          return false;
-        }
-        setGap(null);
-        if (answer.state === 'refused') {
-          setProblem(answer.why);
-          return true;
-        }
-        setProblem('');
-        const { data } = answer;
-        since.current = data.since;
-        setRows((held) => {
-          if (!data.changed_only) return data.rows;
-          const merged = new Map(held.map((r) => [rowKey(r), r]));
-          data.rows.forEach((r) => merged.set(rowKey(r), r));
-          return [...merged.values()].sort((a, b) => b.at_ns - a.at_ns || b.sequence - a.sequence);
-        });
-        setChecked(new Date().toISOString().slice(11, 19) + 'Z');
+  useEffect(() => {
+    since.current = '';
+    let stopped = false;
+    const stop = poll(async () => {
+      const answer = await read<{ rows: Row[]; since: string; changed_only: boolean }>(
+        'blotter',
+        since.current ? { since: since.current } : {},
+      );
+      if (stopped) return true;
+      if (answer.state === 'away') {
+        setGap(gapFrom);
+        return false;
+      }
+      setGap(null);
+      if (answer.state === 'refused') {
+        setProblem(answer.why);
         return true;
-      }, 10),
-    [],
-  );
+      }
+      setProblem('');
+      const { data } = answer;
+      since.current = data.since;
+      setRows((held) => {
+        if (!data.changed_only) return data.rows;
+        const merged = new Map(held.map((r) => [rowKey(r), r]));
+        data.rows.forEach((r) => merged.set(rowKey(r), r));
+        return [...merged.values()].sort((a, b) => b.at_ns - a.at_ns || b.sequence - a.sequence);
+      });
+      setChecked(new Date().toISOString().slice(11, 19) + 'Z');
+      return true;
+    }, 10);
+    return () => {
+      stopped = true;
+      stop();
+    };
+  }, [readFor]);
 
   return (
     <section className="panel" data-panel="blotter">

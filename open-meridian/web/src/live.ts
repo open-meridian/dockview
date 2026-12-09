@@ -13,6 +13,13 @@
 // the wrapper who is asking: where the session has ended, that read sends
 // the desk to sign-in (api.ts).
 //
+// A stream stays open as long as it is delivered to, whoever the person has
+// become since it opened. So while the channel is open the desk asks who is
+// asking every `WHO_EVERY` seconds, as each read of a panel asks it: a
+// session that ended sends the desk to sign-in, and accounts that changed
+// open the channel again, for the accounts the person may read now. An
+// interim: the deployment is to end a stream with its session itself.
+//
 // Where no kit is served, the snapshot is read every 15 seconds instead.
 import { useSyncExternalStore } from 'react';
 import { ask, gapFrom, pairName, poll, read } from './api';
@@ -52,6 +59,11 @@ let asked: string | null = null;
 let late = 0;
 let stopAsking: (() => void) | null = null;
 let stopReading: (() => void) | null = null;
+/** How often the open channel is asked who is asking, in seconds. */
+const WHO_EVERY = 60;
+let stopWatching: (() => void) | null = null;
+/** The accounts the person may read, as last answered; null before. */
+let accounts: readonly string[] | null = null;
 
 function set(next: Feed): void {
   feed = next;
@@ -126,6 +138,31 @@ function target(pairs: string): void {
   }, 15);
 }
 
+/** Opens the channel again as it is asked now: its stream, and its
+ * snapshot read again, both for who is asking now. Where no kit is served
+ * every read of the snapshot is so already. */
+function again(): void {
+  if (!element || asked === null) return;
+  element.stop();
+  element.start();
+}
+
+/** Asks who is asking while the channel is open (see the top). */
+function watchWho(): void {
+  stopWatching ??= poll(async () => {
+    const me = await read<{ accounts?: string[] }>('me');
+    if (me.state !== 'ok') return me.state !== 'away';
+    const now = me.data.accounts ?? [];
+    const changed = accounts !== null && now.join(',') !== accounts.join(',');
+    if (accounts === null || changed) {
+      accounts = now;
+      listeners.forEach((l) => l());
+    }
+    if (changed) again();
+    return true;
+  }, WHO_EVERY);
+}
+
 /** The kit's `om-live`, once the page's module has defined it; none where
  * the dashboard serves no kit, said after three seconds. */
 const kit = Promise.race([
@@ -137,16 +174,22 @@ const kit = Promise.race([
 export function show(pairs: Pair[]): void {
   const named = [...new Set(pairs.map(pairName))].sort().join(',');
   void kit.then(() => target(named));
+  watchWho();
+}
+
+const subscribe = (l: () => void) => {
+  listeners.add(l);
+  return () => listeners.delete(l);
+};
+
+/** The accounts the person may read, asked while the channel is open; null
+ * until answered. */
+export function useAccounts(): readonly string[] | null {
+  return useSyncExternalStore(subscribe, () => accounts);
 }
 
 export function useFeed(): Feed {
-  return useSyncExternalStore(
-    (l) => {
-      listeners.add(l);
-      return () => listeners.delete(l);
-    },
-    () => feed,
-  );
+  return useSyncExternalStore(subscribe, () => feed);
 }
 
 /** The positions the channel holds, by account and instrument. */
