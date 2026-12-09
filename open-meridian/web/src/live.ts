@@ -26,8 +26,8 @@
 // become since it opened. So while the channel is open the desk asks who is
 // asking every `WHO_EVERY` seconds, as each read of a panel asks it: a
 // session that ended sends the desk to sign-in, and accounts that changed
-// open the channel again, for the accounts the person may read now. An
-// interim: the deployment is to end a stream with its session itself.
+// open the channel again, for the accounts the person may read now. The
+// deployment does not end a stream with its session, so the desk asks.
 //
 // Where no kit is served, the snapshot is read every 15 seconds instead.
 import { useSyncExternalStore } from 'react';

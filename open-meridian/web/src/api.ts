@@ -55,16 +55,15 @@ async function request<T>(route: string, query: Record<string, string>): Promise
     });
     // The plugin's host sends a request to sign in once its session ended:
     // a redirect, which a script cannot follow, or, to a script's request,
-    // its own 401 carrying its marker (`signed_out: true`). A 401 with no
-    // such marker is not the host's: a sidecar answers 401 for reasons of
-    // its own (a signing key it does not hold yet), and that is no answer,
-    // never a session's end.
+    // its own 401 with the header `Meridian-Session-Ended: true`, which only
+    // the host sets. Any other 401 is not the host's: a sidecar answers 401
+    // for reasons of its own (a signing key it does not hold yet), and a
+    // plugin can write any body, so that is no answer, never a session's end.
     if (answer.type === 'opaqueredirect' || (answer.status >= 300 && answer.status < 400)) {
       return { state: 'sentToSignIn' };
     }
     if (answer.status === 401) {
-      const said = (await answer.json().catch(() => null)) as { signed_out?: unknown } | null;
-      if (said?.signed_out === true) return { state: 'sentToSignIn' };
+      if (answer.headers.get('meridian-session-ended') === 'true') return { state: 'sentToSignIn' };
       retryAfter(answer);
       return { state: 'away' };
     }
@@ -121,8 +120,8 @@ function topLevel(): boolean {
  * Only where the desk is the whole window. Framed in the dashboard's page
  * it sends the window nowhere: the window is the dashboard's, and from a
  * frame the desk's own address would put the desk in place of the
- * dashboard's page. The desk marks the gap and keeps asking. A known gap:
- * the dashboard's own page is to take a framed plugin to sign-in when the
+ * dashboard's page. The desk marks the gap and keeps asking. The
+ * dashboard's own page does not take a framed plugin to sign-in when the
  * session ends. A desktop window is the same two cases, and the desktop
  * closes its windows at a session's end by itself, from the answers the
  * desk's requests get. */

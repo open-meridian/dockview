@@ -723,13 +723,17 @@ def failing(how: str):
             route.fulfill(status=303, headers={"location": "http://dashboard.invalid/plugins/desk/enter"})
         elif how == "401-marked":
             # The plugin host's own answer to a script's request after its
-            # session ended: a 401 carrying its marker.
+            # session ended: a 401 carrying its header, which only it sets.
             route.fulfill(
                 status=401,
                 content_type="application/json",
-                headers={"cache-control": "no-store"},
-                body='{"signed_out": true, "title": "Signed out", "sentence": "Your session ended."}',
+                headers={"cache-control": "no-store", "meridian-session-ended": "true"},
+                body='{"error": "not signed in"}',
             )
+        elif how == "401-body-only":
+            # A body claiming the session ended, with no header: a plugin can
+            # write any body, so this is no answer.
+            route.fulfill(status=401, content_type="application/json", body='{"signed_out": true}')
         elif how == "401":
             # A 401 that carries no marker of the dashboard's: not its answer.
             route.fulfill(status=401, content_type="application/json", body='{"error": "signed out"}')
@@ -1243,7 +1247,8 @@ def test_framed_in_another_origins_page_a_session_that_ended_marks_the_gap_and_s
 # ── A 401 that is not the dashboard's ──────────────────────────────────────
 
 
-def test_a_sidecars_401_on_every_route_is_no_answer_never_a_session_that_ended() -> None:
+@pytest.mark.parametrize("how", ["sidecar", "body-only"])
+def test_a_sidecars_401_on_every_route_is_no_answer_never_a_session_that_ended(how: str) -> None:
     process, base = serve()
     try:
         with playwright.sync_playwright() as p:
@@ -1263,7 +1268,10 @@ def test_a_sidecars_401_on_every_route_is_no_answer_never_a_session_that_ended()
                     body="the assertion is signed by K2, which this sidecar does not hold",
                 )
 
-            page.route(SCRIPTED, unsigned)
+            # A plugin can write any body: one claiming the session ended,
+            # without the host's header, is no answer either.
+            answer = unsigned if how == "sidecar" else failing("401-body-only")
+            page.route(SCRIPTED, answer)
             pass_time(page, 10)
             assert gone == [base + "/"], f"the window left: {gone}"
             assert page.evaluate("window.__opened") == 1
@@ -1274,7 +1282,7 @@ def test_a_sidecars_401_on_every_route_is_no_answer_never_a_session_that_ended()
             assert page.locator("[data-panel=watchlist] .away").count() == 1
             assert "Refused" not in page.locator(".desk").inner_text()
             # The sidecar holds the key: current again, with no reload.
-            page.unroute(SCRIPTED, unsigned)
+            page.unroute(SCRIPTED, answer)
             tell(base, "price?amount=1.1600")
             until(page, f"document.querySelector(\"{QUOTE} .price\").innerText === '1.1600'")
             until(page, "document.querySelectorAll('.away').length === 0")
