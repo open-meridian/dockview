@@ -98,6 +98,8 @@ class Sidecar(Recorder):
         self.withdrawn: set[str] = set()
         #: The lake does not answer its listing.
         self.unlisted = False
+        #: The lake holds no price yet: it has asked the dataset's source.
+        self.asked_source = False
 
     @property
     def _acts(self) -> Any:
@@ -234,6 +236,10 @@ class Sidecar(Recorder):
                 ),
             )
         if method == "ListPrices":
+            if self.asked_source:
+                return ops.ListPricesResult(
+                    unanswered=[ops.Unanswered(dataset=DATASET, reason=ops.UNANSWERED_REASON_ASKED_SOURCE)]
+                )
             if not self.entitled:
                 return ops.ListPricesResult(
                     unanswered=[ops.Unanswered(dataset=DATASET, reason=ops.UNANSWERED_REASON_NOT_ENTITLED)]

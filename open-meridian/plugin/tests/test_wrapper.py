@@ -603,3 +603,18 @@ def test_a_listing_that_cannot_be_read_freezes_nothing_and_is_not_read_with_ever
             await stream.aclose()
 
     asyncio.run(followed())
+
+
+def test_a_price_the_lake_did_not_answer_is_said_so_on_the_channel_not_as_no_price_held() -> None:
+    sidecar = Sidecar()
+    sidecar.asked_source = True
+    pat, _ = client(sidecar, read={"ACC-A"})
+    said = live(pat)["price:INS-EUR:INS-USD"]
+    # As the read says it (`/api/price`), where the lake has asked the source.
+    assert said["why"] == "The lake did not answer: truefx:daily: asked of its source, not answered yet.", said
+    assert said["f"] == {}
+    assert "did not answer" in body(pat.get("/api/price", "read", base="INS-EUR", quote="INS-USD"))["refused"]
+    # The source answers and the price is delivered: shown.
+    sidecar.asked_source = False
+    sidecar.price("1.1600")
+    assert live(pat)["price:INS-EUR:INS-USD"]["f"]["price"] == "1.1600"

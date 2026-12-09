@@ -335,6 +335,9 @@ async def live_desk(request: meridian.Request) -> Any:
         try:
             for base in bases:
                 views.append(await book.prices_of(base))
+                if not views[-1].rows():
+                    # A view that starts with no price cannot say why.
+                    await book.hear(base)
             if accounts:
                 # Never with no account named: a book row's view of no
                 # account is every account the plugin's scope reaches.
@@ -374,7 +377,12 @@ async def live_desk(request: meridian.Request) -> Any:
             if newest is not None:
                 values.append(LiveValue.of(key, book.said(newest), [newest]))
                 continue
-            values.append(LiveValue(key, {"refused": refusal} if refusal else {}, why=refusal or NO_PRICE))
+            # With no row in the view at all, what a read says of it: the
+            # lake holds no price, or it did not answer.
+            unanswered = "" if refusal or prices[base].rows() else book.unanswered(base)
+            values.append(
+                LiveValue(key, {"refused": refusal} if refusal else {}, why=refusal or unanswered or NO_PRICE)
+            )
         if accounts:
             for held in holdings(views[-1].rows().values(), accounts):
                 values.append(LiveValue(f"position:{held.account}:{held.instrument}", asdict(held)))

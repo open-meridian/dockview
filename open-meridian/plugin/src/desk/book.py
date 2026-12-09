@@ -332,6 +332,11 @@ class Book(reporting.Role):
     _failed: tuple[float, Exception] | None = field(default=None, init=False, repr=False)
     #: The read of it in flight.
     _reading: Any = field(default=None, init=False, repr=False)
+    #: What the lake said it does not answer of an instrument's prices, as
+    #: last read for a view that holds none, with when; and each such read
+    #: in flight.
+    _unheard: dict[str, tuple[float, list[str]]] = field(default_factory=dict, init=False, repr=False)
+    _hearing: dict[str, Any] = field(default_factory=dict, init=False, repr=False)
 
     async def prices_of(self, base: str) -> Any:
         """The view of an instrument's latest prices: kept current by the
@@ -443,6 +448,28 @@ class Book(reporting.Role):
             if source.dataset in allowed or f"{source.instance_id}:{source.dataset}" in allowed:
                 kept.append(row)
         return kept
+
+    async def hear(self, base: str) -> None:
+        """Reads what the lake does not answer of an instrument's prices:
+        a view says only the rows it holds, so one that holds none cannot
+        say whether the lake holds no price or did not answer."""
+        try:
+            said = _unanswered(await self.list_prices(subjects=[meridian.SubjectRef(entity_id=base)]))
+        except Exception:  # noqa: BLE001 - said as not answered
+            said = ["the lake: not answered"]
+        self._unheard[base] = (_now(), sorted(set(said)))
+
+    def unanswered(self, base: str) -> str:
+        """What a read says where the lake did not answer an instrument's
+        prices, or "" where it answered; as `hear` last read it, read again
+        behind this call once `DATASETS_HELD` seconds old. Waits on nothing."""
+        held = self._unheard.get(base)
+        if held is None or _now() - held[0] >= DATASETS_HELD:
+            loop = asyncio.get_running_loop()
+            hearing = self._hearing.get(base)
+            if hearing is None or hearing.done() or hearing.get_loop() is not loop:
+                self._hearing[base] = loop.create_task(self.hear(base))
+        return "The lake did not answer: " + "; ".join(held[1]) + "." if held and held[1] else ""
 
     async def instrument_of(self, scheme: str, value: str, source: str = "") -> str:
         found = await self.resolve_identifier(
