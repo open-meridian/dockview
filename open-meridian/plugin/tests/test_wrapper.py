@@ -374,3 +374,104 @@ def test_a_browser_reads_a_read_tool_as_a_page_of_the_same_rows() -> None:
     assert "PLC-A2" in page and "<table" in page and "ACC-B" not in page
     assert "1.1534" in pat.get("/tools/latest-price", "read", base="INS-EUR", quote="INS-USD").text
     assert "INS-USD" in pat.get("/tools/instrument", "read", query="EUR/USD").text
+
+
+# ── The entitlement held, and the live channel ────────────────────────────
+
+
+def test_the_entitlement_answer_is_held_thirty_seconds_not_read_with_every_poll(monkeypatch) -> None:
+    from desk import book
+
+    now = [1000.0]
+    monkeypatch.setattr(book.time, "monotonic", lambda: now[0])
+    pat, sidecar = client(read={"ACC-A"})
+    pair = {"base": "INS-EUR", "quote": "INS-USD"}
+    listed = lambda: sidecar.read.count("ListDatasets")  # noqa: E731
+    assert body(pat.get("/api/bars", "read", interval="1d", **pair))["bars"]
+    assert body(pat.get("/api/bars", "read", interval="1d", **pair))["bars"]
+    assert body(pat.get("/api/price", "read", **pair))["latest"]["price"] == "1.1534"
+    assert listed() == 1, "the lake's listing is read once for every read in the window"
+    now[0] += book.DATASETS_HELD - 1
+    pat.get("/api/bars", "read", interval="1d", **pair)
+    assert listed() == 1
+    now[0] += 2
+    pat.get("/api/bars", "read", interval="1d", **pair)
+    assert listed() == 2, "and again once the window has passed"
+    # An entitlement withdrawn is said within the window's length.
+    sidecar.entitled = False
+    now[0] += book.DATASETS_HELD
+    assert "not entitled" in body(pat.get("/api/price", "read", **pair))["refused"]
+
+
+def test_a_listing_that_failed_is_held_by_nobody(monkeypatch) -> None:
+    pat, sidecar = client(read={"ACC-A"})
+    answered = sidecar._operate
+    failing = [True]
+
+    async def operate(method, params):
+        if method == "ListDatasets" and failing[0]:
+            raise RuntimeError("the lake did not answer in time")
+        return await answered(method, params)
+
+    monkeypatch.setattr(sidecar, "_operate", operate)
+    with pytest.raises(RuntimeError):
+        pat.get("/api/price", "read", base="INS-EUR", quote="INS-USD")
+    failing[0] = False
+    assert body(pat.get("/api/price", "read", base="INS-EUR", quote="INS-USD"))["latest"]["price"] == "1.1534"
+
+
+def live(person, pairs: str = "INS-EUR:INS-USD"):
+    answer = person.get("/live/desk", "read", pairs=pairs)
+    assert answer.status == 200, answer.body
+    return {row["key"]: row for row in body(answer)["rows"]}
+
+
+def test_the_live_channel_is_worked_out_from_views_and_reads_nothing_again() -> None:
+    pat, sidecar = client(read={"ACC-A"})
+    rows = live(pat)
+    price = rows["price:INS-EUR:INS-USD"]
+    assert price["f"] == {
+        "price": "1.1534",
+        "kind": "close",
+        "at": "2025-11-20T16:00:00Z",
+        "recorded_at": "2025-11-20T16:00:01Z",
+        "dataset": "truefx:daily",
+    }
+    assert price["source"] == "truefx:daily" and price["why"] == ""
+    assert sidecar.subscribed == [("PricesRecorded", ("INS-EUR",)), ("PositionChanged", ("ACC-A",))]
+    # A later price is delivered to the view; the channel says it with no read.
+    reads = len(sidecar.read)
+    sidecar.price("1.1600")
+    assert live(pat)["price:INS-EUR:INS-USD"]["f"]["price"] == "1.1600"
+    assert len(sidecar.read) == reads, "each view is read once, and kept current from what is delivered"
+    assert pat.get("/live/desk", "admin", pairs="INS-EUR:INS-USD").status in (403, 404), "served under Open and View alone"
+
+
+def test_the_live_channels_positions_are_cut_to_the_persons_accounts() -> None:
+    pat, sidecar = client(read={"ACC-A"})
+    rows = live(pat, "")
+    assert list(rows) == ["position:ACC-A:INS-EUR"]
+    assert rows["position:ACC-A:INS-EUR"]["f"]["quantity"] == "100000"
+    assert "ACC-B" not in json.dumps(rows)
+    sidecar.position("ACC-A", "INS-USD", "250")
+    sidecar.position("ACC-B", "INS-USD", "999")
+    rows = live(pat, "")
+    assert sorted(rows) == ["position:ACC-A:INS-EUR", "position:ACC-A:INS-USD"]
+    assert rows["position:ACC-A:INS-USD"]["f"]["quantity"] == "250"
+
+
+def test_a_person_with_no_account_opens_no_view_of_positions() -> None:
+    nobody, sidecar = client(read=())
+    assert live(nobody).keys() == {"price:INS-EUR:INS-USD"}
+    assert [row for row, _ in sidecar.subscribed] == ["PricesRecorded"], "no account named is never every account"
+
+
+def test_the_live_channel_says_a_refusal_and_no_price_apart_and_refuses_what_names_no_pair() -> None:
+    pat, _ = client(Sidecar(entitled=False), read={"ACC-A"})
+    said = live(pat)["price:INS-EUR:INS-USD"]
+    assert "not entitled" in said["why"] and said["f"] == {"refused": said["why"]}
+    pat, _ = client(read={"ACC-A"})
+    none = live(pat, "INS-EUR:INS-JPY")["price:INS-EUR:INS-JPY"]
+    assert none["f"] == {} and none["why"] == "The lake holds no price for it yet."
+    assert pat.get("/live/desk", "read", pairs="https://elsewhere").status == 422
+    assert pat.get("/live/desk", "read", pairs=",".join(f"INS-{n}:" for n in range(101))).status == 422

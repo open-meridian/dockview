@@ -53,9 +53,14 @@ def free_port() -> int:
 
 
 def serve(
-    entitled: bool = True, level: str = "read", latest_dataset: str = "truefx:daily", accounts: str = "ACC-A"
+    entitled: bool = True,
+    level: str = "read",
+    latest_dataset: str = "truefx:daily",
+    accounts: str = "ACC-A",
+    port: int = 0,
+    **told: str,
 ):
-    port = free_port()
+    port = port or free_port()
     env = dict(
         os.environ,
         DESK_WEB=str(WEB),
@@ -63,6 +68,7 @@ def serve(
         DESK_ACCOUNTS=accounts,
         DESK_LEVEL=level,
         DESK_LATEST_DATASET=latest_dataset,
+        **told,
     )
     process = subprocess.Popen([sys.executable, str(HERE / "dev.py"), str(port)], env=env)
     for _ in range(100):
@@ -643,6 +649,271 @@ def test_no_record_id_on_the_picker_and_the_blotters_accounts_fit_on_one_line() 
                         how = f"{mode}{'' if opened == width else '-narrowed'}"
                         no_record_id_and_one_line(page, width, how)
                         page.close()
+            browser.close()
+    finally:
+        process.kill()
+
+
+# ── The desk recovers by itself ────────────────────────────────────────────
+
+CHART = "[data-chart='EUR/USD']"
+QUOTE = "[data-panel=watchlist] tr[data-pair='EUR/USD']"
+#: Every request the desk's script makes: its reads and its live channel.
+SCRIPTED = re.compile(r"/(api|live)/")
+
+
+def tell(base: str, what: str) -> None:
+    """Tells the stand-in sidecar behind the wrapper (tests/dev.py)."""
+    import urllib.request
+
+    urllib.request.urlopen(f"{base}/__standin/{what}", timeout=5).read()
+
+
+def opened(page, base: str, beside: bool = True) -> str:
+    """The desk open with its chart, watchlist and blotter drawn, and a mark
+    on the window a reload would lose. Answers the chart's last bar."""
+    page.goto(base + "/")
+    page.wait_for_selector(f"{CHART} [data-last-bar]:not([data-last-bar=''])", state="attached", timeout=30_000)
+    if beside:
+        # On a wide page the watchlist and the blotter are drawn beside the chart.
+        page.wait_for_selector(f"{QUOTE} .price", state="attached", timeout=30_000)
+        page.wait_for_selector("[data-panel=blotter] tbody tr", state="attached", timeout=30_000)
+    page.evaluate("window.__opened = 1")
+    return page.locator(f"{CHART} [data-last-bar]").get_attribute("data-last-bar")
+
+
+def pass_time(page, minutes: float) -> None:
+    """The page's clock run on, ten seconds at a time, each step given a
+    moment of real time for the requests it started to be answered."""
+    for _ in range(int(minutes * 6)):
+        page.clock.run_for(10_000)
+        page.wait_for_timeout(25)
+
+
+def until(page, test: str, minutes: float = 3) -> None:
+    """The page's clock run on until `test` holds in the page."""
+    for _ in range(int(minutes * 30)):
+        if page.evaluate(test):
+            return
+        page.clock.run_for(2_000)
+        page.wait_for_timeout(100)
+    raise AssertionError(f"never held in {minutes} min of the page's clock: {test}")
+
+
+def soon(page, test: str, seconds: float = 10) -> None:
+    """Waits, in real time, until `test` holds in the page."""
+    for _ in range(int(seconds * 10)):
+        if page.evaluate(test):
+            return
+        page.wait_for_timeout(100)
+    raise AssertionError(f"never held in {seconds} s: {test}")
+
+
+def failing(how: str):
+    def fail(route) -> None:
+        if how == "abort":
+            route.abort("connectionfailed")
+        elif how == "303":
+            # As the dashboard answers a plugin's host once its session ended.
+            route.fulfill(status=303, headers={"location": "http://dashboard.invalid/plugins/desk/enter"})
+        else:
+            route.fulfill(status=int(how), content_type="text/plain", body="The page failed; the plugin's log says why.")
+
+    return fail
+
+
+def test_the_watchlist_and_positions_follow_the_live_channel_and_poll_nothing() -> None:
+    process, base = serve()
+    try:
+        with playwright.sync_playwright() as p:
+            browser = p.chromium.launch()
+            page = browser.new_page(viewport={"width": 1280, "height": 860})
+            asked: list[str] = []
+            page.on("request", lambda r: asked.append(r.url))
+            opened(page, base)
+            assert page.locator(f"{QUOTE} .price").inner_text() == "1.1534"
+            show(page, "positions")
+            page.wait_for_selector("[data-panel=positions] tbody tr", timeout=10_000)
+            # A later price and a changed position, delivered to the views.
+            tell(base, "price?amount=1.1600")
+            tell(base, "position?account=ACC-A&instrument=INS-USD&quantity=250")
+            tell(base, "position?account=ACC-B&instrument=INS-USD&quantity=999")
+            soon(page, f"document.querySelector(\"{QUOTE} .price\")?.innerText === '1.1600'")
+            soon(page, "document.querySelectorAll('[data-panel=positions] tbody tr').length === 2")
+            held = page.locator("[data-panel=positions] tbody").inner_text()
+            assert "250" in held and "ACC-B" not in held and "999" not in held
+            assert page.locator(CHART).get_attribute("data-latest-line") == "1.1600", "the chart's line follows too"
+            assert page.evaluate("window.__opened") == 1
+            assert any("/live/desk/events" in url for url in asked), "the live channel's stream is open"
+            polled = [url for url in asked if "/api/price" in url or "/api/positions" in url]
+            assert polled == [], f"the watchlist and the positions poll nothing: {polled}"
+            assert outside(asked, base) == [], outside(asked, base)
+            browser.close()
+    finally:
+        process.kill()
+
+
+@pytest.mark.parametrize("how", ["500", "abort", "303"])
+def test_reads_failing_for_ten_minutes_keep_the_last_data_mark_the_gap_and_recover_with_no_reload(how: str) -> None:
+    process, base = serve()
+    try:
+        with playwright.sync_playwright() as p:
+            browser = p.chromium.launch()
+            page = browser.new_page(viewport={"width": 1280, "height": 860})
+            page.clock.install()
+            last = opened(page, base)
+            rows = page.locator("[data-panel=blotter] tbody tr").count()
+            fail = failing(how)
+            page.route(SCRIPTED, fail)
+            pass_time(page, 10)
+            chart = page.locator(CHART)
+            # The chart keeps its bars, says since when, and calls nothing a refusal.
+            assert chart.locator(".chart-canvas").is_visible(), "the chart is hidden"
+            assert chart.locator("[data-last-bar]").get_attribute("data-last-bar") == last
+            assert chart.get_attribute("data-gap-since"), "the chart marks no gap"
+            said = chart.inner_text()
+            assert "Refused" not in said, said
+            if how == "303":
+                assert "Signed out" in said and chart.locator("a[data-action=sign-in]").count() == 1, said
+            else:
+                assert re.search(r"No answer since \d\d:\d\d:\d\dZ; last bars shown", said), said
+            # The blotter keeps its rows and says the same.
+            blotter = page.locator("[data-panel=blotter]")
+            assert blotter.locator("tbody tr").count() == rows
+            assert blotter.locator(".away").count() == 1 and "Refused" not in blotter.inner_text()
+            assert page.locator(f"{QUOTE} .price").inner_text() == "1.1534"
+            shot(page, f"desk-no-answer-{how}")
+            # Answered again, with a later bar and a later price: current, the gap gone.
+            page.unroute(SCRIPTED, fail)
+            tell(base, "bar")
+            tell(base, "price?amount=1.1600")
+            until(page, f"document.querySelector(\"{CHART} [data-last-bar]\").dataset.lastBar > '{last}'")
+            until(page, f"document.querySelector(\"{QUOTE} .price\").innerText === '1.1600'")
+            until(page, f"document.querySelector(\"{CHART}\").dataset.gapSince === ''")
+            until(page, "document.querySelectorAll('[data-panel=blotter] .away').length === 0")
+            assert "No answer" not in page.locator(".desk").inner_text()
+            assert "Signed out" not in page.locator(".desk").inner_text()
+            assert page.evaluate("window.__opened") == 1, "the page was loaded again"
+            browser.close()
+    finally:
+        process.kill()
+
+
+def test_the_wrapper_gone_for_ten_minutes_drops_the_stream_and_the_desk_is_current_again_once_it_is_back() -> None:
+    process, base = serve()
+    port = int(base.rsplit(":", 1)[1])
+    try:
+        with playwright.sync_playwright() as p:
+            browser = p.chromium.launch()
+            page = browser.new_page(viewport={"width": 1280, "height": 860})
+            page.clock.install()
+            last = opened(page, base)
+            process.kill()
+            process.wait()
+            pass_time(page, 10)
+            chart = page.locator(CHART)
+            quote = page.locator(QUOTE)
+            assert chart.locator(".chart-canvas").is_visible()
+            assert chart.locator("[data-last-bar]").get_attribute("data-last-bar") == last
+            assert re.search(r"No answer since \d\d:\d\d:\d\dZ; last bars shown", chart.inner_text())
+            # The watchlist keeps its price, and marks the gap in the stream.
+            assert quote.locator(".price").inner_text() == "1.1534"
+            assert quote.get_attribute("data-gap-since"), "the watchlist marks no gap"
+            assert "No answer since" in page.locator("[data-panel=watchlist] .away").inner_text()
+            assert "Refused" not in page.locator(".desk").inner_text()
+            show(page, "positions")
+            soon(page, "document.querySelectorAll('[data-panel=positions] .away').length === 1")
+            assert page.locator("[data-panel=positions] tbody tr").count() == 1, "the positions are kept"
+            shot(page, "desk-wrapper-gone")
+            # Back, with a later price and a later bar: the stream opens again by itself.
+            process, _ = serve(port=port, DESK_LATEST="1.1700", DESK_ADDED_BARS="1")
+            until(page, f"document.querySelector(\"{QUOTE} .price\")?.innerText === '1.1700'")
+            until(page, f"document.querySelector(\"{QUOTE}\").dataset.gapSince === ''")
+            until(page, f"document.querySelector(\"{CHART} [data-last-bar]\").dataset.lastBar > '{last}'")
+            until(page, f"document.querySelector(\"{CHART}\").dataset.gapSince === ''")
+            until(page, "document.querySelectorAll('.away').length === 0")
+            assert page.evaluate("window.__opened") == 1, "the page was loaded again"
+            browser.close()
+    finally:
+        process.kill()
+
+
+@pytest.mark.parametrize("how", ["gone", "303"])
+def test_the_gap_and_the_signed_out_line_at_each_width_with_no_sideways_scroll(how: str) -> None:
+    name = "signed-out" if how == "303" else "no-answer"
+    # Signed out, the reads say so; the wrapper gone, the stream's panels too.
+    panels = ("blotter",) if how == "303" else ("blotter", "watchlist", "positions")
+    with playwright.sync_playwright() as p:
+        browser = p.chromium.launch()
+        for width in WIDTHS:
+            process, base = serve()
+            try:
+                page = browser.new_page(viewport={"width": width, "height": 860})
+                page.clock.install()
+                opened(page, base, beside=width >= 768)
+                if how == "gone":
+                    process.kill()
+                    process.wait()
+                else:
+                    page.route(SCRIPTED, failing(how))
+                until(page, f"document.querySelector(\"{CHART}\").dataset.gapSince !== ''")
+                line = page.locator(f"{CHART} .away")
+                assert ("Signed out" if how == "303" else "No answer since") in line.inner_text()
+                wide, room = sideways(page)
+                assert wide <= room, f"{wide}px wide in {room}px at {width} with the chart's line"
+                shot(page, f"desk-{name}-chart-{width}")
+                for panel in panels:
+                    if width < 768 or panel == "positions":
+                        show(page, panel)
+                    until(page, f"document.querySelectorAll('[data-panel={panel}] .away').length > 0")
+                    wide, room = sideways(page)
+                    assert wide <= room, f"{wide}px wide in {room}px at {width} with the {panel}'s line"
+                    shot(page, f"desk-{name}-{panel}-{width}")
+                page.close()
+            finally:
+                process.kill()
+        browser.close()
+
+
+def test_a_retry_after_is_honoured_before_the_bars_are_read_again() -> None:
+    process, base = serve()
+    try:
+        with playwright.sync_playwright() as p:
+            browser = p.chromium.launch()
+            page = browser.new_page(viewport={"width": 1280, "height": 860})
+            page.clock.install()
+            opened(page, base)
+            tried: list[str] = []
+
+            def overloaded(route) -> None:
+                tried.append(route.request.url)
+                route.fulfill(status=503, headers={"retry-after": "120"}, body="overloaded")
+
+            page.route(re.compile(r"/api/bars"), overloaded)
+            until(page, f"document.querySelector(\"{CHART}\").dataset.gapSince !== ''")
+            assert "No answer since" in page.locator(f"{CHART} .away").inner_text()
+            before = len(tried)
+            pass_time(page, 1.5)
+            assert len(tried) == before, "read again inside the two minutes it was told to wait"
+            pass_time(page, 1)
+            assert len(tried) > before, "never read again"
+            browser.close()
+    finally:
+        process.kill()
+
+
+def test_where_no_kit_is_served_the_channels_snapshot_is_read_instead() -> None:
+    process, base = serve()
+    try:
+        with playwright.sync_playwright() as p:
+            browser = p.chromium.launch()
+            page = browser.new_page(viewport={"width": 1280, "height": 860})
+            asked: list[str] = []
+            page.on("request", lambda r: asked.append(r.url))
+            page.route("**/.meridian/ui/*/components/**", lambda route: route.fulfill(status=404, body="no kit"))
+            opened(page, base)
+            assert page.locator(f"{QUOTE} .price").inner_text() == "1.1534"
+            assert any("/live/desk?" in url for url in asked) and not any("/live/desk/events" in url for url in asked)
             browser.close()
     finally:
         process.kill()

@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.3.5
+
+- Changed: the watchlist's prices, the chart's latest-price line and the positions are live: the desk subscribes to them and shows each change as it is recorded, with no poll.
+- Fixed: a desk left open recovers by itself. While it has no answer it keeps the last data and says since when, then is current again with no reload; signed out, it says so with a link to sign in again.
+- Fixed: a failed request is no longer shown as "Refused".
+- Changed: the plugin's entitlement is read at most every 30 seconds, not with every price and bar read.
+
 ## 0.3.4
 
 - Fixed: after an upgrade, a browser loads the new desk: its script and stylesheet are named by their content, and only such files are cached for a year.

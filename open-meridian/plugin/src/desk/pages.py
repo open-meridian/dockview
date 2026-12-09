@@ -16,6 +16,15 @@ watchlist), `read_bar_lengths` and `read_bars` (the chart). Each reads what
 its panel reads, through the same role class, cut to the same accounts, and
 is refused as its panel is.
 
+What the desk shows live -- the watchlist's and the chart's latest prices,
+and the positions -- comes over one live channel, `/live/desk`, which the
+kit's `om-live` follows: the SDK's views (`plugin.subscribe`) of each
+instrument's prices and of the person's accounts' positions, kept current
+from what the lake and the book deliver, and worked out here into what the
+panels show (`pages.live_values`). The page polls neither. Bars and the
+blotter stay reads: a view keeps one bar for each dataset and instrument
+whatever its length, and the reporting role is not delivered placements.
+
 Who is asking is the `Meridian-Caller` header the sidecar forwarded, every
 time; nothing here sets a cookie or keeps a session. Every route reads:
 nothing here takes a change, and a method but GET and HEAD is refused. The
@@ -38,11 +47,13 @@ from pathlib import Path
 from typing import Any
 
 import meridian
+from meridian.live import LiveValue
 from meridian.roles import reporting
 from meridian.v1 import sidecar_pb2
 
 from .book import (
     INTERVALS,
+    NO_PRICE,
     BadToken,
     Bar,
     Book,
@@ -88,6 +99,14 @@ CSP = "; ".join(
 #: since an upgrade that changes it changes its name; any other is revalidated.
 CONTENT_NAMED = re.compile(r"[a-z]+-[A-Z0-9]{8}\.(js|css)")
 
+#: The desk's live channel: its snapshot, and its event stream at `/events`.
+LIVE = "/live/desk"
+
+#: The most pairs one page's live channel carries.
+PAIRS_MOST = 100
+
+_INSTRUMENT = re.compile(r"[0-9A-Za-z-]{1,64}")
+
 mimetypes.add_type("text/javascript", ".mjs")
 mimetypes.add_type("text/javascript", ".js")
 mimetypes.add_type("font/woff2", ".woff2")
@@ -125,7 +144,8 @@ class Desk(meridian.Pages):
     async def dispatch(self, request: meridian.Request) -> meridian.Response:
         method = request.method.upper()
         declared = (request.path, "GET" if method == "HEAD" else method)
-        if declared in self._declared_paths() and request.path != "/":
+        live = request.path in (LIVE, f"{LIVE}/events")
+        if live or (declared in self._declared_paths() and request.path != "/"):
             return await super().dispatch(request)
         if request.caller.level not in SERVED:
             return _said(403, "The desk is served under Open and View.")
@@ -270,6 +290,69 @@ async def datasets(request: meridian.Request) -> meridian.Response:
         ]
     )
     return pages.answer("datasets.html", said)
+
+
+# ── The live channel: what the desk shows as it changes ────────────────────
+
+
+def pairs_asked(text: str) -> list[tuple[str, str]]:
+    """The pairs a page's live channel names, `base:quote` separated by
+    commas, the quote empty for one instrument; each once, in order."""
+    pairs: list[tuple[str, str]] = []
+    for each in filter(None, text.split(",")):
+        base, _, quote = each.partition(":")
+        if not _INSTRUMENT.fullmatch(base) or (quote and not _INSTRUMENT.fullmatch(quote)):
+            pages.refuse(f"{each!r} names no instrument or pair", ("pairs", "base:quote"), reason="invalid_arguments")
+        if (base, quote) not in pairs:
+            pairs.append((base, quote))
+    if len(pairs) > PAIRS_MOST:
+        pages.refuse(f"at most {PAIRS_MOST} pairs", ("pairs", "too many"), reason="invalid_arguments")
+    return pairs
+
+
+@pages.live(LIVE, levels=["write", "read"])
+async def live_desk(request: meridian.Request) -> Any:
+    """The latest price of each pair the page names, and the positions on
+    the accounts the person may read, each kept current from a view."""
+    book = pages.book
+    pairs = pairs_asked(request.query.get("pairs", ""))
+    bases = sorted({base for base, _ in pairs})
+    accounts = tuple(sorted(readable(request.caller)))
+
+    async def opened() -> list[Any]:
+        views: list[Any] = []
+        try:
+            for base in bases:
+                views.append(await book.prices_of(base))
+            if accounts:
+                # Never with no account named: a book row's view of no
+                # account is every account the plugin's scope reaches.
+                views.append(await book.positions_of(accounts))
+        except BaseException:
+            for view in views:
+                await view.close()
+            raise
+        return views
+
+    async def compute(views: Any) -> list[LiveValue]:
+        prices = dict(zip(bases, views, strict=False))
+        values: list[LiveValue] = []
+        refusal: str | None = None
+        for base, quote in pairs:
+            key = f"price:{base}:{quote}"
+            newest = book.newest(prices[base].rows().values(), quote)
+            if newest is not None:
+                values.append(LiveValue.of(key, book.said(newest), [newest]))
+                continue
+            if refusal is None:
+                refusal = await book.entitlement_refusal()
+            values.append(LiveValue(key, {"refused": refusal} if refusal else {}, why=refusal or NO_PRICE))
+        if accounts:
+            for held in holdings(views[-1].rows().values(), accounts):
+                values.append(LiveValue(f"position:{held.account}:{held.instrument}", asdict(held)))
+        return values
+
+    return await pages.live_values(("desk", accounts, tuple(pairs)), compute, views=opened)
 
 
 # ── The read tools: each read the desk shows, on the deployment's MCP ──────

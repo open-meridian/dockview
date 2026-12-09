@@ -15,4 +15,8 @@ and what changed since a previous read), `read_positions`, `read_instrument`
 accounts, and is refused as its panel is. A price is answered as the lake
 records it, as text.
 
+The watchlist's prices, the chart's latest price and the positions are live:
+each change is shown as it is recorded. The chart's bars and the blotter are
+read again every 30 and 10 seconds.
+
 The desk works at widths from 375 px with no sideways scroll.
