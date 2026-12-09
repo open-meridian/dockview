@@ -10,8 +10,9 @@
 //   an overload's 503, a gateway's 502 among them), or it was not JSON. The panel keeps what it shows, marks since when, and asks
 //   again by itself (`poll`), no sooner than a `Retry-After` it was given.
 //
-// The dashboard's session ending is no state of a panel: the desk leaves for
-// sign-in (`sessionEnded`), so no window stays open on data that has stopped.
+// The dashboard's session ending is no state of a panel: a desk that is the
+// whole window leaves for sign-in (`sessionEnded`), so no window stays open
+// on data that has stopped. Framed in the dashboard's page it marks the gap.
 
 export type Answer<T> =
   | { state: 'ok'; data: T }
@@ -88,13 +89,31 @@ function confirmed(): Promise<boolean> {
   return confirming;
 }
 
+/** Whether the desk is the whole window, not a frame of another page. */
+function topLevel(): boolean {
+  try {
+    return window.top === window;
+  } catch {
+    return false;
+  }
+}
+
 /** The dashboard's session has ended: the whole window goes to the desk's
  * own address, which the host routes through sign-in, and the person is
  * back on the desk after it. Once for a page, and only for a page that has
  * been answered: one that opens after sign-in and is still told so stays,
- * marks the gap and keeps asking, so nothing loops. */
+ * marks the gap and keeps asking, so nothing loops.
+ *
+ * Only where the desk is the whole window. Framed in the dashboard's page
+ * it sends the window nowhere: the window is the dashboard's, and from a
+ * frame the desk's own address would put the desk in place of the
+ * dashboard's page. The desk marks the gap and keeps asking. A known gap:
+ * the dashboard's own page is to take a framed plugin to sign-in when the
+ * session ends. A desktop window is the same two cases, and the desktop
+ * closes its windows at a session's end by itself, from the answers the
+ * desk's requests get. */
 function sessionEnded(): void {
-  if (left || !answered) return;
+  if (left || !answered || !topLevel()) return;
   left = true;
   window.open('/', '_top');
 }

@@ -1,7 +1,8 @@
 // What a panel says while it has no answer: it keeps what it shows, and
 // says since when. The desk asks again by itself; nothing here needs a
-// reload. A session that ended is not said here: the desk leaves for
-// sign-in (api.ts).
+// reload. A session that ended is not said apart: a desk that is the whole
+// window leaves for sign-in, and one framed in the dashboard's page says
+// this until the dashboard's page takes it there (api.ts).
 import type { Gap } from './api';
 
 /** "16:11:05Z": the gap's start, in UTC as every time on the desk. */

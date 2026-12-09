@@ -1174,3 +1174,54 @@ def test_the_channel_is_read_again_when_the_page_is_seen_again_and_a_read_never_
             browser.close()
     finally:
         process.kill()
+
+
+# ── Framed in another page, as the dashboard frames a plugin ───────────────
+
+
+
+def parent_of(base: str) -> str:
+    """A page of another origin, on this machine as the desk is (a browser
+    lets no public page frame a loopback one): another name for it."""
+    return base.replace("127.0.0.1", "localhost") + "/plugins/desk"
+
+
+def test_framed_in_another_origins_page_a_session_that_ended_marks_the_gap_and_sends_the_window_nowhere() -> None:
+    process, base = serve()
+    try:
+        with playwright.sync_playwright() as p:
+            # A page this test stands in for the dashboard's is no loopback
+            # page to the browser, which lets no such page frame a loopback one.
+            browser = p.chromium.launch(args=["--disable-features=LocalNetworkAccessChecks"])
+            page = browser.new_page(viewport={"width": 1280, "height": 860})
+            page.clock.install()
+            gone = arrivals(page)
+            said: list[str] = []
+            page.on("console", lambda message: said.append(message.text))
+            PARENT = parent_of(base)
+            page.route(
+                PARENT,
+                lambda route: route.fulfill(
+                    content_type="text/html",
+                    body=f"<!doctype html><title>Dashboard</title><iframe src='{base}/?om-framed' "
+                    "style='border:0;width:100%;height:800px'></iframe>",
+                ),
+            )
+            page.goto(PARENT)
+            desk = page.frame_locator("iframe")
+            desk.locator(f"{CHART} [data-last-bar]:not([data-last-bar=''])").wait_for(state="attached", timeout=30_000)
+            desk.locator(f"{QUOTE} .price").wait_for(state="attached", timeout=30_000)
+            # The session ends, with no click ever made inside the frame.
+            page.route(SCRIPTED, failing("303"))
+            pass_time(page, 3)
+            assert gone == [PARENT], f"the frame sent the window somewhere: {gone}"
+            blocked = [text for text in said if "navigat" in text.lower()]
+            assert blocked == [], f"the frame tried to send the window somewhere: {blocked}"
+            assert len(page.context.pages) == 1, "a window was opened"
+            # The desk keeps what it shows, with the gap marked.
+            assert desk.locator(f"{QUOTE} .price").inner_text() == "1.1534"
+            assert re.search(r"No answer since \d\d:\d\d:\d\dZ", desk.locator(f"{CHART} .away").inner_text())
+            assert "Refused" not in desk.locator(".desk").inner_text()
+            browser.close()
+    finally:
+        process.kill()
