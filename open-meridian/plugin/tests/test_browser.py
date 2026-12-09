@@ -993,7 +993,7 @@ def test_the_gap_line_at_each_width_with_no_sideways_scroll(how: str) -> None:
         browser.close()
 
 
-def test_a_retry_after_is_honoured_before_the_bars_are_read_again() -> None:
+def test_a_retry_after_is_honoured_up_to_thirty_seconds_before_the_bars_are_read_again() -> None:
     process, base = serve()
     try:
         with playwright.sync_playwright() as p:
@@ -1011,10 +1011,13 @@ def test_a_retry_after_is_honoured_before_the_bars_are_read_again() -> None:
             until(page, f"document.querySelector(\"{CHART}\").dataset.gapSince !== ''")
             assert "No answer since" in page.locator(f"{CHART} .away").inner_text()
             before = len(tried)
-            pass_time(page, 1.5)
-            assert len(tried) == before, "read again inside the two minutes it was told to wait"
-            pass_time(page, 1)
-            assert len(tried) > before, "never read again"
+            pass_time(page, 1 / 3)
+            assert len(tried) == before, "read again inside the time it was told to wait"
+            # Told to wait two minutes, it waits thirty seconds: the most a
+            # server of the deployment's asks for, so no one answer holds
+            # every read back for minutes.
+            pass_time(page, 0.5)
+            assert len(tried) > before, "not read again thirty seconds on"
             browser.close()
     finally:
         process.kill()

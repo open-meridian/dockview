@@ -23,8 +23,10 @@ export type Answer<T> =
 
 /** Before when no read is tried again: the last `Retry-After` given. */
 let notBefore = 0;
-/** The longest a `Retry-After` is honoured. */
-const RETRY_AFTER_MOST = 300;
+/** The longest a `Retry-After` is honoured, in seconds: the most a server of
+ * the deployment's asks for. It holds every read back, the read of who is
+ * asking among them, so it is kept short. */
+const RETRY_AFTER_MOST = 30;
 /** How long a request may go unanswered, in milliseconds: a wrapper that
  * holds the connection and says nothing is no answer. */
 const TIMEOUT = 25_000;
