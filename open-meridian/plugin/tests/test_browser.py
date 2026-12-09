@@ -464,11 +464,15 @@ def test_the_chart_draws_the_latest_price_and_names_both_datasets_when_they_diff
                 page = browser.new_page(viewport={"width": 1280, "height": 860})
                 page.goto(base + "/")
                 chart = page.locator("[data-chart='EUR/USD']")
-                chart.locator("[data-latest-dataset]:not([data-latest-dataset=''])").wait_for(timeout=30_000)
+                # The latest price comes over the live channel and the bars by
+                # a read, in either order: the header is read once it has both.
+                both_named = "[data-latest-dataset]:not([data-latest-dataset='']):not([data-bars-dataset=''])"
+                chart.locator(both_named).wait_for(timeout=30_000)
                 said = chart.locator("[data-latest-dataset]")
                 assert said.get_attribute("data-bars-dataset") == "truefx:daily"
                 assert said.get_attribute("data-latest-dataset") == latest
-                assert chart.get_attribute("data-latest-line") == "1.1534"
+                # The line is drawn once the bars are: a moment after they are named.
+                soon(page, "document.querySelector(\"[data-chart='EUR/USD']\").dataset.latestLine === '1.1534'")
                 text = said.inner_text()
                 if both:
                     assert text == "bars: truefx:daily to 19 Nov · latest: kraken:daily 1.1534 at 20 Nov 16:00Z", text
