@@ -1398,3 +1398,30 @@ def test_the_latest_prices_time_is_said_with_its_date_once_utc_midnight_has_pass
             browser.close()
     finally:
         process.kill()
+
+
+def test_a_listing_the_lake_does_not_answer_keeps_the_last_price_marks_the_gap_and_the_positions_follow_on() -> None:
+    process, base = serve(DESK_DATASETS_HELD="0.3", DESK_DATASETS_KEPT="0.6")
+    try:
+        with playwright.sync_playwright() as p:
+            browser = p.chromium.launch()
+            page = browser.new_page(viewport={"width": 1280, "height": 860})
+            opened(page, base)
+            show(page, "positions")
+            page.wait_for_selector("[data-panel=positions] tbody tr", timeout=10_000)
+            tell(base, "listing?fails=1")
+            soon(page, "document.querySelectorAll('[data-panel=watchlist] .away').length === 1")
+            assert page.locator(f"{QUOTE} .price").inner_text() == "1.1534", "the last price is kept"
+            assert "Refused" not in page.locator("[data-panel=watchlist]").inner_text()
+            # The book's changes wait on no dataset.
+            tell(base, "position?account=ACC-A&instrument=INS-USD&quantity=250")
+            soon(page, "document.querySelectorAll('[data-panel=positions] tbody tr').length === 2")
+            # The lake answers again: the gap goes, with no reload.
+            tell(base, "listing?fails=0")
+            tell(base, "price?amount=1.1600")
+            soon(page, f"document.querySelector(\"{QUOTE} .price\").innerText === '1.1600'")
+            soon(page, "document.querySelectorAll('[data-panel=watchlist] .away').length === 0")
+            assert page.evaluate("window.__opened") == 1
+            browser.close()
+    finally:
+        process.kill()

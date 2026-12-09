@@ -26,6 +26,7 @@ currency's cash instrument.
 
 from __future__ import annotations
 
+import asyncio
 import base64
 import binascii
 import re
@@ -55,6 +56,11 @@ INTERVALS = {"1m": 60 * NS, "1h": 3600 * NS, "1d": 86_400 * NS}
 #: listing changes only when a deployment admin changes it.
 DATASETS_HELD = 30.0
 
+#: How long the last listing read is used while reading it again fails, in
+#: seconds from when it was read: past it nothing says what the plugin is
+#: entitled to, and no price is shown until the lake answers.
+DATASETS_KEPT = 120.0
+
 #: What a pair with no price says.
 NO_PRICE = "The lake holds no price for it yet."
 
@@ -72,6 +78,11 @@ REASONS = {
     ops.UNANSWERED_REASON_NOT_KEPT: "not kept",
     ops.UNANSWERED_REASON_QUARANTINED: "quarantined",
 }
+
+
+def _now() -> float:
+    """The clock what is held is timed by."""
+    return time.monotonic()
 
 
 class Refused(Exception):
@@ -317,6 +328,10 @@ class Book(reporting.Role):
 
     #: The lake's listing of datasets, with when it was read (`datasets`).
     _listed: tuple[float, ops.ListDatasetsResult] | None = field(default=None, init=False, repr=False)
+    #: The last read of it that failed, with when, until one answers.
+    _failed: tuple[float, Exception] | None = field(default=None, init=False, repr=False)
+    #: The read of it in flight.
+    _reading: Any = field(default=None, init=False, repr=False)
 
     async def prices_of(self, base: str) -> Any:
         """The view of an instrument's latest prices: kept current by the
@@ -359,32 +374,75 @@ class Book(reporting.Role):
 
     async def datasets(self) -> ops.ListDatasetsResult:
         """The lake's listing of datasets and this plugin's entitlements,
-        held `DATASETS_HELD` seconds: one read for every panel and poll in
-        that time. A read that fails is held by nobody."""
-        now = time.monotonic()
-        if self._listed is None or now - self._listed[0] >= DATASETS_HELD:
-            self._listed = (now, await self.list_datasets())
-        return self._listed[1]
+        held `DATASETS_HELD` seconds: one read for every panel, poll and
+        tick of a live channel in that time.
 
-    async def entitlement_refusal(self) -> str:
-        """Why the plugin reads no dataset, or "" when it is entitled to one."""
+        A read that fails is held as long, so a lake that is slow is not
+        asked with every tick. While it fails the last listing read is
+        answered, until it is `DATASETS_KEPT` seconds old; past that, or
+        with none read yet, the failure is raised."""
+        now = _now()
+        held = self._listed
+        if held is not None and now - held[0] < DATASETS_HELD:
+            return held[1]
+        failed = self._failed
+        if failed is None or now - failed[0] >= DATASETS_HELD:
+            try:
+                read = await self._listing()
+            except Exception as why:  # noqa: BLE001 - held, and raised below
+                failed = self._failed = (now, why)
+            else:
+                self._failed = None
+                self._listed = (now, read)
+                return read
+        if held is not None and now - held[0] < DATASETS_KEPT:
+            return held[1]
+        raise failed[1]
+
+    async def _listing(self) -> ops.ListDatasetsResult:
+        """One read of the listing, shared by everything asking meanwhile."""
+        loop = asyncio.get_running_loop()
+        reading = self._reading
+        if reading is None or reading.done() or reading.get_loop() is not loop:
+            reading = self._reading = loop.create_task(self.list_datasets())
+        return await asyncio.shield(reading)
+
+    async def entitled(self) -> tuple[frozenset[str], str]:
+        """The datasets the plugin is entitled to, and why it reads none
+        ("" when it is entitled to one)."""
         read = await self.datasets()
-        allowed = {each.dataset for each in read.entitlements if each.allowed}
         names = [each.dataset for each in read.datasets]
-        if allowed & set(names):
-            return ""
+        allowed = frozenset(each.dataset for each in read.entitlements if each.allowed) & frozenset(names)
+        if allowed:
+            return allowed, ""
         if not names:
             # The sidecar lists only what the plugin is entitled to, so an
             # entitlement withdrawn and a dataset never licensed read the same.
-            return (
+            return allowed, (
                 "This plugin is not entitled to any dataset: a deployment admin "
                 "licenses one and entitles this plugin to it on Data sources."
             )
-        return (
+        return allowed, (
             "This plugin is not entitled to "
             + ", ".join(sorted(names))
             + ": a deployment admin entitles it on Data sources."
         )
+
+    async def entitlement_refusal(self) -> str:
+        """Why the plugin reads no dataset, or "" when it is entitled to one."""
+        return (await self.entitled())[1]
+
+    @staticmethod
+    def of_entitled(rows: Iterable[Any], allowed: frozenset[str]) -> list[Any]:
+        """The rows of the datasets the plugin is entitled to now. A view
+        keeps every row it was delivered, a dataset's withdrawn since among
+        them; a read answers none of those, and neither does the channel."""
+        kept = []
+        for row in rows:
+            source = row.meta.source
+            if source.dataset in allowed or f"{source.instance_id}:{source.dataset}" in allowed:
+                kept.append(row)
+        return kept
 
     async def instrument_of(self, scheme: str, value: str, source: str = "") -> str:
         found = await self.resolve_identifier(

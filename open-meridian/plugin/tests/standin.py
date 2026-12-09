@@ -93,6 +93,11 @@ class Sidecar(Recorder):
         self.sequence = 0
         self.added_bars = 0
         self.changed: list[ops.BookPosition] = []
+        #: Datasets listed besides, and those an admin withdrew: not listed.
+        self.also: set[str] = set()
+        self.withdrawn: set[str] = set()
+        #: The lake does not answer its listing.
+        self.unlisted = False
 
     @property
     def _acts(self) -> Any:
@@ -182,9 +187,11 @@ class Sidecar(Recorder):
             result.positions.extend(self.changed)
             return result
         if method == "ListDatasets":
+            if self.unlisted:
+                raise RuntimeError("the lake did not answer in time")
             if not self.entitled:
                 return ops.ListDatasetsResult()
-            held = sorted({DATASET, self.latest_dataset, SYMBOLS_DATASET})
+            held = sorted(({DATASET, self.latest_dataset, SYMBOLS_DATASET} | self.also) - self.withdrawn)
             return ops.ListDatasetsResult(
                 datasets=[ops.DatasetRef(dataset=each, vendor=each.split(":")[0]) for each in held],
                 entitlements=[ops.DatasetEntitlement(dataset=each, allowed=True) for each in held],

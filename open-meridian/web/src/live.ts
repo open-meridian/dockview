@@ -40,6 +40,9 @@ export interface Value {
   f: Record<string, string>;
   source: string;
   why: string;
+  // The wrapper could not work this value out now (it says `f.unanswered`):
+  // what is here is the last it said, kept.
+  unanswered?: boolean;
 }
 
 interface Feed {
@@ -94,7 +97,9 @@ function waitNoLonger(): void {
 
 function answered(values: ReadonlyMap<string, Value>): void {
   waitNoLonger();
-  set({ values, read: true, gap: null });
+  // A value the wrapper could not work out is a gap too: the last one kept.
+  const unanswered = [...values.values()].some((each) => each.unanswered);
+  set({ values, read: true, gap: unanswered ? gapFrom(feed.gap) : null });
 }
 
 function noAnswer(): void {
@@ -105,7 +110,11 @@ function noAnswer(): void {
 
 function applied(delivery: Delivery, onto: ReadonlyMap<string, Value>): Map<string, Value> {
   const values = new Map(onto);
-  for (const row of delivery.rows ?? []) values.set(row.key, row);
+  for (const row of delivery.rows ?? []) {
+    // Not answered now: what the desk last held for it stays, marked so.
+    if (row.f.unanswered) values.set(row.key, { ...(feed.values.get(row.key) ?? { ...row, f: {}, why: '' }), unanswered: true });
+    else values.set(row.key, row);
+  }
   for (const key of delivery.removed ?? []) values.delete(key);
   return values;
 }

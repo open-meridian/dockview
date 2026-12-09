@@ -105,6 +105,10 @@ CONTENT_NAMED = re.compile(r"[a-z]+-[A-Z0-9]{8}\.(js|css)")
 #: The desk's live channel: its snapshot, and its event stream at `/events`.
 LIVE = "/live/desk"
 
+#: Why a price of the channel shows nothing where the lake's datasets could
+#: not be read: for the wire, the desk marks the gap in its own words.
+UNANSWERED = "not answered"
+
 #: The most pairs one page's live channel carries.
 PAIRS_MOST = 100
 
@@ -345,12 +349,28 @@ async def live_desk(request: meridian.Request) -> Any:
         prices = dict(zip(bases, views, strict=False))
         values: list[LiveValue] = []
         # Asked first, as every read asks it: a view keeps the prices it was
-        # delivered after the entitlement is withdrawn, and none is shown
-        # then. Held `DATASETS_HELD` seconds, so said within that time.
-        refusal = await book.entitlement_refusal() if pairs else ""
+        # delivered after an entitlement is withdrawn, and none of a dataset
+        # withdrawn is shown. Held `DATASETS_HELD` seconds, so said within
+        # that time. Where the listing cannot be read, and the last one read
+        # is too old to go by, each price says it is not answered: the desk
+        # keeps what it shows and marks the gap. The positions are the
+        # book's and wait on none of this.
+        allowed: frozenset[str] = frozenset()
+        refusal = ""
+        unread = False
+        if pairs:
+            try:
+                allowed, refusal = await book.entitled()
+            except Exception as failed:  # noqa: BLE001 - said to the page as a gap
+                unread = True
+                log.warning("the lake's datasets could not be read (%s: %s)", type(failed).__name__, failed)
         for base, quote in pairs:
             key = f"price:{base}:{quote}"
-            newest = None if refusal else book.newest(prices[base].rows().values(), quote)
+            if unread:
+                values.append(LiveValue(key, {"unanswered": "1"}, why=UNANSWERED))
+                continue
+            rows = book.of_entitled(prices[base].rows().values(), allowed)
+            newest = None if refusal else book.newest(rows, quote)
             if newest is not None:
                 values.append(LiveValue.of(key, book.said(newest), [newest]))
                 continue

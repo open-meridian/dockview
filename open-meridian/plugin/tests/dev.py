@@ -11,7 +11,10 @@ src/components/om-live.js and src/lib/url.js, unchanged). And it takes what
 a test tells the stand-in, under `/__standin/`: `price?amount=`, a later
 price of EUR in USD; `position?account=&instrument=&quantity=`, a position
 changed; `bar`, one more day of bars; `accounts?read=`, the accounts the
-person may read from then on, as a deployment admin changes them.
+person may read from then on, as a deployment admin changes them;
+`listing?fails=1`, the lake no longer answers its listing of datasets (0:
+again). DESK_DATASETS_HELD and DESK_DATASETS_KEPT shorten, in seconds, how
+long the wrapper holds and keeps that listing, for a test that waits them out.
 
     DESK_WEB=<built front end> python tests/dev.py [port]
 """
@@ -31,6 +34,7 @@ sys.path.insert(0, os.path.dirname(__file__))
 
 from standin import LATEST, Sidecar  # noqa: E402
 
+import desk.book  # noqa: E402
 from desk.book import Book  # noqa: E402
 from desk.pages import pages, use  # noqa: E402
 
@@ -44,6 +48,9 @@ def main() -> None:
     sidecar.latest = os.environ.get("DESK_LATEST", LATEST)
     sidecar.added_bars = int(os.environ.get("DESK_ADDED_BARS", "0"))
     use(sidecar.bind(Book()))
+    for name in ("DATASETS_HELD", "DATASETS_KEPT"):
+        if os.environ.get(f"DESK_{name}"):
+            setattr(desk.book, name, float(os.environ[f"DESK_{name}"]))
     pages.web = Path(os.environ["DESK_WEB"])
     accounts = [a for a in os.environ.get("DESK_ACCOUNTS", "ACC-A").split(",") if a]
     level = os.environ.get("DESK_LEVEL", "read")
@@ -78,6 +85,8 @@ def main() -> None:
                     sidecar.position(asked["account"], asked["instrument"], asked["quantity"])
                 elif told == "bar":
                     sidecar.bar()
+                elif told == "listing":
+                    sidecar.unlisted = asked.get("fails") == "1"
                 elif told == "accounts":
                     header[0] = caller([a for a in asked.get("read", "").split(",") if a])
                 return await said(send, 200, b"told", "text/plain")
