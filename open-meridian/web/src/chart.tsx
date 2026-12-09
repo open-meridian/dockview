@@ -74,6 +74,19 @@ export function sources(last: Bar | null, latest: Latest | null, now: Date = new
   return [bars, `latest ${latest.price} at ${at}`].filter(Boolean).join(' · ');
 }
 
+const utcDay = (): string => new Date().toISOString().slice(0, 10);
+
+/** Today's date in UTC, looked at every minute: a time said without its
+ * date ("16:00Z") is said with it once the day has turned. */
+function useUtcDay(): string {
+  const [today, setToday] = useState(utcDay);
+  useEffect(() => {
+    const timer = window.setInterval(() => setToday(utcDay()), 60_000);
+    return () => window.clearInterval(timer);
+  }, []);
+  return today;
+}
+
 export function ChartView({ pair }: { pair: Pair }) {
   const holder = useRef<HTMLDivElement>(null);
   const engine = useRef<Engine | null>(null);
@@ -86,6 +99,7 @@ export function ChartView({ pair }: { pair: Pair }) {
   const feed = useFeed();
   const value = feed.values.get(priceKey(pair));
   const latest: Latest | null = value?.f.price ? value.f : null;
+  const today = useUtcDay();
 
   useEffect(() => {
     setIntervals(null);
@@ -173,6 +187,7 @@ export function ChartView({ pair }: { pair: Pair }) {
       line.current = null;
       return;
     }
+    // Drawn again when the day turns, so its time is said with its date.
     const label = `${latest.price} · ${latest.dataset ?? ''} · ${since(latest.at ?? '')}`;
     if (line.current) {
       line.current.setOptions({ price, label });
@@ -185,13 +200,20 @@ export function ChartView({ pair }: { pair: Pair }) {
         lineStyle: 'dashed',
       });
     }
-  }, [pair.label, interval, latest?.price, latest?.at, latest?.dataset]);
+  }, [pair.label, interval, latest?.price, latest?.at, latest?.dataset, today]);
 
+  const at = since(latest?.at ?? '');
   const away = gap ?? feed.gap;
   const lastTime = last ? new Date(last.time * 1000).toISOString().replace('.000Z', 'Z') : '';
   const drawn = latest?.price && interval && !problem ? latest.price : '';
   return (
-    <div className="chart" data-chart={pair.label} data-latest-line={drawn} data-gap-since={away?.since ?? ''}>
+    <div
+      className="chart"
+      data-chart={pair.label}
+      data-latest-line={drawn}
+      data-latest-at={drawn ? at : ''}
+      data-gap-since={away?.since ?? ''}
+    >
       <header className="panel-head">
         <span>{pair.label}</span>
         <span className="intervals">

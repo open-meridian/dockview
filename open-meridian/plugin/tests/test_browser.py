@@ -1376,3 +1376,25 @@ def test_a_watchlist_past_what_the_channel_carries_is_cut_and_says_so_where_one_
             browser.close()
     finally:
         process.kill()
+
+
+def test_the_latest_prices_time_is_said_with_its_date_once_utc_midnight_has_passed() -> None:
+    process, base = serve()
+    try:
+        with playwright.sync_playwright() as p:
+            browser = p.chromium.launch()
+            page = browser.new_page(viewport={"width": 1280, "height": 860})
+            # The evening of the stand-in's latest price, 2025-11-20T16:00Z.
+            page.clock.install(time="2025-11-20T23:50:00Z")
+            opened(page, base)
+            chart = page.locator(CHART)
+            page.wait_for_selector(f"{CHART}[data-latest-line='1.1534']", timeout=10_000)
+            assert chart.get_attribute("data-latest-at") == "16:00Z"
+            assert "at 16:00Z" in chart.locator(".panel-head .muted").inner_text()
+            # Past midnight with no later price: yesterday's time is said with its date.
+            pass_time(page, 15)
+            assert chart.get_attribute("data-latest-at") == "20 Nov 16:00Z", "the line still reads as today's time"
+            assert "at 20 Nov 16:00Z" in chart.locator(".panel-head .muted").inner_text()
+            browser.close()
+    finally:
+        process.kill()
