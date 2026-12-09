@@ -12,6 +12,12 @@ bars but the last are answered in GBP too, at three quarters of their USD
 figures, and a latest price of EUR in each, so a second pair has a chart of
 its own; `latest_dataset` names another dataset for the latest prices, as a
 deployment whose bars and latest price come from two sources answers.
+
+**Views.** `subscribe` answers the SDK's own views over this stand-in
+(`meridian.views._RecordedViews`): each read through it once, with no stream
+behind it. `price` and `position` then hand the open views a delivery, as a
+sidecar's stream would, and change what a later read answers; `bar` adds a
+day to the bars.
 """
 
 from __future__ import annotations
@@ -80,6 +86,82 @@ class Sidecar(Recorder):
         self.latest_dataset = latest_dataset
         self.read: list[str] = []
         self.asked: list[Any] = []
+        #: Each view opened: its row and its subjects.
+        self.subscribed: list[tuple[str, tuple[str, ...]]] = []
+        self.latest = LATEST
+        self.latest_ns = LATEST_NS
+        self.sequence = 0
+        self.added_bars = 0
+        self.changed: list[ops.BookPosition] = []
+        #: Datasets listed besides, and those an admin withdrew: not listed.
+        self.also: set[str] = set()
+        self.withdrawn: set[str] = set()
+        #: The lake does not answer its listing.
+        self.unlisted = False
+        #: The lake holds no price yet: it has asked the dataset's source.
+        self.asked_source = False
+
+    @property
+    def _acts(self) -> Any:
+        """What the SDK's views read their snapshots through."""
+        return self
+
+    async def subscribe(self, row: str, *, subjects: Any = (), linger: float = 30.0, **narrowing: Any) -> Any:
+        from meridian.views import selector
+
+        self.subscribed.append((row, tuple(subjects)))
+        return await self._standing_views().subscribe(selector(row, subjects=subjects, **narrowing), linger)
+
+    def _deliver(self, row: str, arm: str, message: Any, subject: str, journal: Any = None) -> None:
+        views = self._standing_views()
+        for shared in list(views.by_id.values()):
+            if shared.selector.row != row or subject not in shared.selector.subjects:
+                continue
+            delivery = ops.Delivery(meta=ops.DeliveryMeta(row=row, subscription_ids=[shared.subscription_id]))
+            if journal is not None:
+                delivery.meta.journal.CopyFrom(journal)
+            getattr(delivery, arm).CopyFrom(message)
+            views._apply(shared, delivery)
+
+    def _price(self, quote: str, amount: str) -> ops.Price:
+        return ops.Price(
+            meta=ops.ObservationMeta(
+                subjects=[ops.SubjectRef(entity_id=CASH["EUR"])],
+                source=ops.Source(dataset=self.latest_dataset),
+                valid_from_ns=self.latest_ns,
+                recorded_at_ns=self.latest_ns + 1_000_000_000,
+                sequence=self.sequence,
+            ),
+            kind=ops.PRICE_KIND_CLOSE,
+            price=ops.Money(amount=wire(amount), instrument_id=CASH[quote]),
+        )
+
+    def price(self, amount: str) -> None:
+        """A later price of EUR in USD, recorded a minute after the last:
+        delivered to the views open on EUR, and what a read answers."""
+        self.latest = amount
+        self.latest_ns += 60 * 1_000_000_000
+        self.sequence += 1
+        self._deliver("PricesRecorded", "prices_recorded", ops.PricesRecordedEvent(price=self._price("USD", amount)), CASH["EUR"])
+
+    def position(self, account: str, instrument: str, quantity: str) -> None:
+        """A position changed in the book: delivered to the views open on
+        its account, and what a later read answers."""
+        self.sequence += 1
+        held = ops.BookPosition(
+            account_id=account,
+            instrument_id=instrument,
+            side=ops.HOLDING_SIDE_LONG,
+            trade_date_quantity=wire(quantity),
+            settled_quantity=wire(quantity),
+            last_change=ops.JournalRef(partition="book-0", sequence=1_000_000 + self.sequence),
+        )
+        self.changed.append(held)
+        self._deliver("PositionChanged", "position_changed", ops.PositionChangedEvent(position=held), account, held.last_change)
+
+    def bar(self) -> None:
+        """One more day of EUR/USD's bars."""
+        self.added_bars += 1
 
     def _operations(self) -> Any:
         return _Named()
@@ -103,11 +185,15 @@ class Sidecar(Recorder):
                     getattr(result, name).extend(rows)
             return result
         if method == "ListPositions":
-            return fixture("list_positions.json", ops.ListPositionsResult())
+            result = fixture("list_positions.json", ops.ListPositionsResult())
+            result.positions.extend(self.changed)
+            return result
         if method == "ListDatasets":
+            if self.unlisted:
+                raise RuntimeError("the lake did not answer in time")
             if not self.entitled:
                 return ops.ListDatasetsResult()
-            held = sorted({DATASET, self.latest_dataset, SYMBOLS_DATASET})
+            held = sorted(({DATASET, self.latest_dataset, SYMBOLS_DATASET} | self.also) - self.withdrawn)
             return ops.ListDatasetsResult(
                 datasets=[ops.DatasetRef(dataset=each, vendor=each.split(":")[0]) for each in held],
                 entitlements=[ops.DatasetEntitlement(dataset=each, allowed=True) for each in held],
@@ -150,24 +236,16 @@ class Sidecar(Recorder):
                 ),
             )
         if method == "ListPrices":
+            if self.asked_source:
+                return ops.ListPricesResult(
+                    unanswered=[ops.Unanswered(dataset=DATASET, reason=ops.UNANSWERED_REASON_ASKED_SOURCE)]
+                )
             if not self.entitled:
                 return ops.ListPricesResult(
                     unanswered=[ops.Unanswered(dataset=DATASET, reason=ops.UNANSWERED_REASON_NOT_ENTITLED)]
                 )
             return ops.ListPricesResult(
-                prices=[
-                    ops.Price(
-                        meta=ops.ObservationMeta(
-                            subjects=[ops.SubjectRef(entity_id=CASH["EUR"])],
-                            source=ops.Source(dataset=self.latest_dataset),
-                            valid_from_ns=LATEST_NS,
-                            recorded_at_ns=LATEST_NS + 1_000_000_000,
-                        ),
-                        kind=ops.PRICE_KIND_CLOSE,
-                        price=ops.Money(amount=wire(amount), instrument_id=CASH[quote]),
-                    )
-                    for quote, amount in (("USD", LATEST), ("GBP", LATEST_GBP))
-                ]
+                prices=[self._price(quote, amount) for quote, amount in (("USD", self.latest), ("GBP", LATEST_GBP))]
             )
         if method == "ListBars":
             if not self.entitled:
@@ -181,6 +259,12 @@ class Sidecar(Recorder):
                     unanswered=[ops.Unanswered(dataset=DATASET, reason=ops.UNANSWERED_REASON_SOURCE_SILENT)]
                 )
             result = fixture("list_bars.json", ops.ListBarsResult())
+            day = 86_400 * 1_000_000_000
+            for _ in range(self.added_bars):
+                later = result.bars.add()
+                later.CopyFrom(result.bars[len(result.bars) - 2])
+                later.meta.valid_from_ns += day
+                later.meta.valid_until_ns += day * bool(later.meta.valid_until_ns)
             for bar in list(result.bars)[:-1]:
                 # The same days in GBP, at three quarters of the USD
                 # figures, but the last: EUR/GBP's chart ends a day before

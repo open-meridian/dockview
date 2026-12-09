@@ -2,28 +2,13 @@
 // cancels or releases anything, and none calls a route that changes
 // something (the wrapper serves none).
 import { useEffect, useRef, useState } from 'react';
-import { read, pairQuery } from './api';
-import type { Holding, Latest, Pair, Row } from './api';
-import { open, pick, sayMissing, unwatch, useDesk, watch } from './store';
+import { gapFrom, poll, priceKey, read } from './api';
+import type { Gap, Latest, Pair, Row } from './api';
+import { Away } from './away';
+import { positions, useAccounts, useFeed } from './live';
+import { FULL, open, pick, sayMissing, unwatch, useDesk, watch } from './store';
 import { ChartView } from './chart';
 import { dayAndClock } from './when';
-
-/** Calls `fn` now and every `seconds` while the panel is shown. */
-function usePoll(fn: () => Promise<void> | void, seconds: number, deps: unknown[]): void {
-  useEffect(() => {
-    let stopped = false;
-    const run = async () => {
-      if (!stopped) await fn();
-    };
-    void run();
-    const timer = window.setInterval(run, seconds * 1000);
-    return () => {
-      stopped = true;
-      window.clearInterval(timer);
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, deps);
-}
 
 function Refusal({ text }: { text: string }) {
   return (
@@ -85,38 +70,58 @@ const rowKey = (r: Row) => `${r.kind}:${r.id}`;
 
 export function Blotter() {
   const [rows, setRows] = useState<Row[]>([]);
-  const [accounts, setAccounts] = useState<string[] | null>(null);
+  const accounts = useAccounts();
   const [problem, setProblem] = useState('');
+  const [gap, setGap] = useState<Gap | null>(null);
   const [checked, setChecked] = useState('');
   const since = useRef('');
 
-  useEffect(() => {
-    void read<{ accounts: string[] }>('me').then((me) => setAccounts(me.accounts ?? []));
-  }, []);
+  // The accounts the rows were first read for. Once they change every row
+  // is read again, cut to the accounts the person may read now, so none of
+  // an account taken away stays.
+  const cut = accounts?.join(',') ?? null;
+  const first = useRef<string | null>(null);
+  if (first.current === null) first.current = cut;
+  const readFor = cut !== null && cut !== first.current ? cut : '';
 
-  usePoll(
-    async () => {
+  // Read every 10 seconds, what changed since the last read: the reporting
+  // role is not delivered placements, so the blotter is not on the live
+  // channel. With no answer the rows stay, and the read is tried again.
+  useEffect(() => {
+    since.current = '';
+    let stopped = false;
+    const stop = poll(async () => {
       const answer = await read<{ rows: Row[]; since: string; changed_only: boolean }>(
         'blotter',
         since.current ? { since: since.current } : {},
       );
-      if (answer.refused || answer.error) {
-        setProblem(answer.refused ?? answer.error ?? '');
-        return;
+      if (stopped) return true;
+      if (answer.state === 'away') {
+        setGap(gapFrom);
+        return false;
+      }
+      setGap(null);
+      if (answer.state === 'refused') {
+        setProblem(answer.why);
+        return true;
       }
       setProblem('');
-      since.current = answer.since;
+      const { data } = answer;
+      since.current = data.since;
       setRows((held) => {
-        if (!answer.changed_only) return answer.rows;
+        if (!data.changed_only) return data.rows;
         const merged = new Map(held.map((r) => [rowKey(r), r]));
-        answer.rows.forEach((r) => merged.set(rowKey(r), r));
+        data.rows.forEach((r) => merged.set(rowKey(r), r));
         return [...merged.values()].sort((a, b) => b.at_ns - a.at_ns || b.sequence - a.sequence);
       });
       setChecked(new Date().toISOString().slice(11, 19) + 'Z');
-    },
-    10,
-    [],
-  );
+      return true;
+    }, 10);
+    return () => {
+      stopped = true;
+      stop();
+    };
+  }, [readFor]);
 
   return (
     <section className="panel" data-panel="blotter">
@@ -129,6 +134,7 @@ export function Blotter() {
         </OneLine>
         {checked && <span className="muted line">read {checked}</span>}
       </header>
+      <Away gap={gap} shown={checked ? 'last rows shown' : ''} />
       {problem ? (
         <Refusal text={problem} />
       ) : rows.length === 0 ? (
@@ -174,25 +180,16 @@ export function Blotter() {
 }
 
 export function Positions() {
-  const [rows, setRows] = useState<Holding[] | null>(null);
-  const [problem, setProblem] = useState('');
-  usePoll(
-    async () => {
-      const answer = await read<{ rows: Holding[] }>('positions');
-      setProblem(answer.refused ?? answer.error ?? '');
-      if (!answer.refused && !answer.error) setRows(answer.rows);
-    },
-    30,
-    [],
-  );
+  // From the live channel: the book's changes on the person's accounts.
+  const feed = useFeed();
+  const rows = feed.read ? positions(feed.values) : null;
   return (
     <section className="panel" data-panel="positions">
       <header className="panel-head">
         <span>Positions</span>
       </header>
-      {problem ? (
-        <Refusal text={problem} />
-      ) : rows === null ? null : rows.length === 0 ? (
+      <Away gap={feed.gap} shown={rows ? 'last positions shown' : ''} />
+      {rows === null ? null : rows.length === 0 ? (
         <Empty text="No position on the accounts you may read." />
       ) : (
         <div className="table-wrap">
@@ -229,31 +226,28 @@ export function Positions() {
 /** Looks a code, a pair, a FIGI, an ISIN, a ticker or an ID up in the
  * deployment's master, for the picker and the watchlist's add field alike:
  * the pair found, or what to say instead. */
-async function lookUp(query: string): Promise<{ found?: Pair; said: string }> {
+async function lookUp(query: string): Promise<{ found?: Pair; said: string; unanswered?: boolean }> {
   const answer = await read<{ found: Pair | null; missing?: string }>('lookup', { q: query });
-  if (answer.refused || answer.error) return { said: answer.refused ?? answer.error ?? '' };
-  if (!answer.found) {
-    const missing = answer.missing ?? '';
+  if (answer.state === 'refused') return { said: answer.why };
+  if (answer.state !== 'ok') {
+    return { said: 'No answer; try again.', unanswered: true };
+  }
+  if (!answer.data.found) {
+    const missing = answer.data.missing ?? '';
     sayMissing(missing);
     return { said: `The deployment's master holds nothing for ${query.trim()}.${missing ? ` ${missing}` : ''}` };
   }
-  return { found: answer.found, said: '' };
+  return { found: answer.data.found, said: '' };
 }
 
 function Quote({ pair, active }: { pair: Pair; active: boolean }) {
-  const [latest, setLatest] = useState<Latest | null>(null);
-  const [problem, setProblem] = useState('');
-  usePoll(
-    async () => {
-      const answer = await read<{ latest: Latest }>('price', pairQuery(pair));
-      setProblem(answer.refused ?? answer.error ?? '');
-      if (!answer.refused && !answer.error) setLatest(answer.latest);
-    },
-    15,
-    [pair.label],
-  );
+  // From the live channel: the lake's latest price, as it is recorded.
+  const { values, gap } = useFeed();
+  const value = values.get(priceKey(pair));
+  const latest: Latest | null = value ? value.f : null;
+  const problem = latest?.refused ?? '';
   return (
-    <tr data-pair={pair.label} className={active ? 'active' : ''}>
+    <tr data-pair={pair.label} className={active ? 'active' : ''} data-gap-since={gap?.since ?? ''}>
       <td className="remove">
         <button
           type="button"
@@ -287,7 +281,7 @@ function Quote({ pair, active }: { pair: Pair; active: boolean }) {
         </>
       ) : (
         <td colSpan={3} className="muted fit">
-          {latest ? 'The lake holds no price for it yet.' : ''}
+          {value ? value.why : ''}
         </td>
       )}
     </tr>
@@ -296,6 +290,7 @@ function Quote({ pair, active }: { pair: Pair; active: boolean }) {
 
 export function Watchlist() {
   const { watched, picked, missing } = useDesk();
+  const { gap } = useFeed();
   const [asked, setAsked] = useState('');
   const [said, setSaid] = useState('');
 
@@ -305,8 +300,8 @@ export function Watchlist() {
     const { found, said: why } = await lookUp(query);
     setSaid(why);
     if (found) {
-      watch(found);
-      setAsked('');
+      if (watch(found)) setAsked('');
+      else setSaid(FULL);
     }
   };
 
@@ -314,8 +309,8 @@ export function Watchlist() {
     <section className="panel" data-panel="watchlist">
       <header className="panel-head">
         <span>Watchlist</span>
-        <span className="muted line" title="Latest price, polled">
-          Latest price, polled
+        <span className="muted line" title="Latest price, as the lake records it">
+          Latest price, as recorded
         </span>
         <form
           className="watch-add"
@@ -343,6 +338,7 @@ export function Watchlist() {
           {said}
         </p>
       )}
+      <Away gap={gap} shown={watched.length ? 'last prices shown' : ''} />
       {watched.length === 0 ? (
         <Empty text={missing || 'Add an instrument above, or pick one, to watch it.'} />
       ) : (
@@ -385,17 +381,26 @@ export function Picker() {
   const [said, setSaid] = useState('');
   const { picked } = useDesk();
 
-  const look = async (query: string, opening = false) => {
+  const look = async (query: string) => {
     if (!query.trim()) return;
     setSaid('Looking it up…');
     const { found, said: why } = await lookUp(query);
     setSaid(why);
-    if (found) (opening ? open : pick)(found);
+    // Charted either way; watched too where the watchlist has room.
+    if (found && !pick(found)) setSaid(FULL);
   };
 
   useEffect(() => {
-    // The desk opens on a pair, so its panels show something at once.
-    if (!picked) void look('EUR/USD', true);
+    // The desk opens on a pair, so its panels show something at once; looked
+    // up again until it is answered.
+    if (picked) return;
+    return poll(async () => {
+      setSaid('Looking it up…');
+      const { found, said: why, unanswered } = await lookUp('EUR/USD');
+      setSaid(why);
+      if (found) open(found);
+      return !unanswered;
+    }, 30, true);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 

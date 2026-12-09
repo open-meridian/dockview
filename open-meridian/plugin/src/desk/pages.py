@@ -16,6 +16,15 @@ watchlist), `read_bar_lengths` and `read_bars` (the chart). Each reads what
 its panel reads, through the same role class, cut to the same accounts, and
 is refused as its panel is.
 
+What the desk shows live -- the watchlist's and the chart's latest prices,
+and the positions -- comes over one live channel, `/live/desk`, which the
+kit's `om-live` follows: the SDK's views (`plugin.subscribe`) of each
+instrument's prices and of the person's accounts' positions, kept current
+from what the lake and the book deliver, and worked out here into what the
+panels show (`pages.live_values`). The page polls neither. Bars and the
+blotter stay reads: a view keeps one bar for each dataset and instrument
+whatever its length, and the reporting role is not delivered placements.
+
 Who is asking is the `Meridian-Caller` header the sidecar forwarded, every
 time; nothing here sets a cookie or keeps a session. Every route reads:
 nothing here takes a change, and a method but GET and HEAD is refused. The
@@ -38,11 +47,13 @@ from pathlib import Path
 from typing import Any
 
 import meridian
+from meridian.live import LiveValue
 from meridian.roles import reporting
 from meridian.v1 import sidecar_pb2
 
 from .book import (
     INTERVALS,
+    NO_PRICE,
     BadToken,
     Bar,
     Book,
@@ -67,6 +78,9 @@ WEB = Path("/plugin/web")
 #: The levels the desk is served under: Open and View.
 SERVED = frozenset({sidecar_pb2.ACCESS_LEVEL_WRITE, sidecar_pb2.ACCESS_LEVEL_READ})
 
+#: What a session at any other level is told.
+NOT_SERVED = "The desk is served under Open and View."
+
 CSP = "; ".join(
     [
         "default-src 'self'",
@@ -87,6 +101,18 @@ CSP = "; ".join(
 #: (web/build.mjs): `desk-<hash>.js`. Only such a file is kept for a year,
 #: since an upgrade that changes it changes its name; any other is revalidated.
 CONTENT_NAMED = re.compile(r"[a-z]+-[A-Z0-9]{8}\.(js|css)")
+
+#: The desk's live channel: its snapshot, and its event stream at `/events`.
+LIVE = "/live/desk"
+
+#: Why a price of the channel shows nothing where the lake's datasets could
+#: not be read: for the wire, the desk marks the gap in its own words.
+UNANSWERED = "not answered"
+
+#: The most pairs one page's live channel carries.
+PAIRS_MOST = 100
+
+_INSTRUMENT = re.compile(r"[0-9A-Za-z-]{1,64}")
 
 mimetypes.add_type("text/javascript", ".mjs")
 mimetypes.add_type("text/javascript", ".js")
@@ -125,10 +151,15 @@ class Desk(meridian.Pages):
     async def dispatch(self, request: meridian.Request) -> meridian.Response:
         method = request.method.upper()
         declared = (request.path, "GET" if method == "HEAD" else method)
-        if declared in self._declared_paths() and request.path != "/":
+        live = request.path in (LIVE, f"{LIVE}/events")
+        if live or (declared in self._declared_paths() and request.path != "/"):
             return await super().dispatch(request)
         if request.caller.level not in SERVED:
-            return _said(403, "The desk is served under Open and View.")
+            # A read's refusal in JSON, as the desk's script reads one: any
+            # other 403 it is answered is a sidecar's, and no refusal.
+            if request.path.startswith("/api/"):
+                return _json({"refused": NOT_SERVED}, 403)
+            return _said(403, NOT_SERVED)
         if method not in ("GET", "HEAD"):
             return _said(405, "The desk reads; it takes no change.")
         answer = await self._serve(request)
@@ -270,6 +301,94 @@ async def datasets(request: meridian.Request) -> meridian.Response:
         ]
     )
     return pages.answer("datasets.html", said)
+
+
+# ── The live channel: what the desk shows as it changes ────────────────────
+
+
+def pairs_asked(text: str) -> list[tuple[str, str]]:
+    """The pairs a page's live channel names, `base:quote` separated by
+    commas, the quote empty for one instrument; each once, in order."""
+    pairs: list[tuple[str, str]] = []
+    for each in filter(None, text.split(",")):
+        base, _, quote = each.partition(":")
+        if not _INSTRUMENT.fullmatch(base) or (quote and not _INSTRUMENT.fullmatch(quote)):
+            pages.refuse(f"{each!r} names no instrument or pair", ("pairs", "base:quote"), reason="invalid_arguments")
+        if (base, quote) not in pairs:
+            pairs.append((base, quote))
+    if len(pairs) > PAIRS_MOST:
+        pages.refuse(f"at most {PAIRS_MOST} pairs", ("pairs", "too many"), reason="invalid_arguments")
+    return pairs
+
+
+@pages.live(LIVE, levels=["write", "read"])
+async def live_desk(request: meridian.Request) -> Any:
+    """The latest price of each pair the page names, and the positions on
+    the accounts the person may read, each kept current from a view."""
+    book = pages.book
+    pairs = pairs_asked(request.query.get("pairs", ""))
+    bases = sorted({base for base, _ in pairs})
+    accounts = tuple(sorted(readable(request.caller)))
+
+    async def opened() -> list[Any]:
+        views: list[Any] = []
+        try:
+            for base in bases:
+                views.append(await book.prices_of(base))
+                if not views[-1].rows():
+                    # A view that starts with no price cannot say why.
+                    await book.hear(base)
+            if accounts:
+                # Never with no account named: a book row's view of no
+                # account is every account the plugin's scope reaches.
+                views.append(await book.positions_of(accounts))
+        except BaseException:
+            for view in views:
+                await view.close()
+            raise
+        return views
+
+    async def compute(views: Any) -> list[LiveValue]:
+        prices = dict(zip(bases, views, strict=False))
+        values: list[LiveValue] = []
+        # Asked first, as every read asks it: a view keeps the prices it was
+        # delivered after an entitlement is withdrawn, and none of a dataset
+        # withdrawn is shown. Held `DATASETS_HELD` seconds, so said within
+        # that time. Where the listing cannot be read, and the last one read
+        # is too old to go by, each price says it is not answered: the desk
+        # keeps what it shows and marks the gap. The positions are the
+        # book's and wait on none of this.
+        allowed: frozenset[str] = frozenset()
+        refusal = ""
+        unread = False
+        if pairs:
+            try:
+                allowed, refusal = await book.entitled()
+            except Exception as failed:  # noqa: BLE001 - said to the page as a gap
+                unread = True
+                log.warning("the lake's datasets could not be read (%s: %s)", type(failed).__name__, failed)
+        for base, quote in pairs:
+            key = f"price:{base}:{quote}"
+            if unread:
+                values.append(LiveValue(key, {"unanswered": "1"}, why=UNANSWERED))
+                continue
+            rows = book.of_entitled(prices[base].rows().values(), allowed)
+            newest = None if refusal else book.newest(rows, quote)
+            if newest is not None:
+                values.append(LiveValue.of(key, book.said(newest), [newest]))
+                continue
+            # With no row in the view at all, what a read says of it: the
+            # lake holds no price, or it did not answer.
+            unanswered = "" if refusal or prices[base].rows() else book.unanswered(base)
+            values.append(
+                LiveValue(key, {"refused": refusal} if refusal else {}, why=refusal or unanswered or NO_PRICE)
+            )
+        if accounts:
+            for held in holdings(views[-1].rows().values(), accounts):
+                values.append(LiveValue(f"position:{held.account}:{held.instrument}", asdict(held)))
+        return values
+
+    return await pages.live_values(("desk", accounts, tuple(pairs)), compute, views=opened)
 
 
 # ── The read tools: each read the desk shows, on the deployment's MCP ──────

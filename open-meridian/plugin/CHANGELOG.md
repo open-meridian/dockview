@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.3.5
+
+- Changed: the watchlist's prices, the chart's latest-price line and the positions update as each change is recorded. Where the dashboard serves no kit, they are read every 15 seconds.
+- Fixed: a desk left open recovers by itself. With no answer it keeps the last data and says since when; no reload is needed.
+- Fixed: a failed request is no longer shown as "Refused".
+- Changed: the plugin's entitlement is read at most every 30 seconds, not with every price and bar read.
+- Changed: the watchlist holds at most 99 instruments; a longer saved list is cut to its first 99.
+- Changed: when its session ends, a desk open as a page of its own goes to sign-in.
+
 ## 0.3.4
 
 - Fixed: after an upgrade, a browser loads the new desk: its script and stylesheet are named by their content, and only such files are cached for a year.

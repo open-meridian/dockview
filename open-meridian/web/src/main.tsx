@@ -57,7 +57,7 @@ function Desk() {
 
   // The watchlist kept in this browser for this host and person.
   useEffect(() => {
-    void startKeeping();
+    startKeeping();
   }, []);
 
   const onReady = useCallback((event: DockviewReadyEvent) => {

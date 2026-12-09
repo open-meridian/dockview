@@ -9,11 +9,19 @@
 // line over the bars, labelled with its value, dataset and time; the bars and
 // the latest price are never blended into one series. Where they come from
 // different datasets, the header names both.
+//
+// The latest price comes over the desk's live channel (live.ts). The bars
+// are read, every 30 seconds: a view keeps one bar for each dataset and
+// instrument whatever its length, so it cannot feed a chart of one length.
+// With no answer the chart keeps its bars, marks since when, and reads
+// again by itself.
 import { useEffect, useRef, useState } from 'react';
 import { createChart, darkTheme, lightTheme } from 'openalgo-charts';
 import type { Chart as Engine, ChartTheme, PriceLine } from 'openalgo-charts';
-import { read, pairQuery } from './api';
-import type { Bar, Latest, Pair } from './api';
+import { gapFrom, pairQuery, poll, priceKey, read } from './api';
+import type { Answer, Bar, Gap, Latest, Pair } from './api';
+import { Away } from './away';
+import { useFeed } from './live';
 import { day, since } from './when';
 
 /** A kit token's value on the page, or the fallback. */
@@ -50,18 +58,8 @@ export function kitTheme(at: Element): ChartTheme {
 }
 
 /** Our feed adapter: the wrapper's bars, as the engine takes them. */
-export async function barsFor(pair: Pair, interval: string): Promise<{ bars?: Bar[]; refused?: string }> {
-  const answer = await read<{ bars: Bar[] }>('bars', { ...pairQuery(pair), interval });
-  if (answer.refused || answer.error) return { refused: answer.refused ?? answer.error };
-  return { bars: answer.bars };
-}
-
-/** The pair's latest price, as the watchlist reads it. */
-export async function latestFor(pair: Pair): Promise<Latest | null> {
-  const answer = await read<{ latest: Latest }>('price', pairQuery(pair));
-  if (answer.refused || answer.error || !answer.latest?.price) return null;
-  return answer.latest;
-}
+export const barsFor = (pair: Pair, interval: string): Promise<Answer<{ bars: Bar[] }>> =>
+  read<{ bars: Bar[] }>('bars', { ...pairQuery(pair), interval });
 
 /** What the header says of the bars and the latest price: both datasets
  * where they differ, one where they are the same. */
@@ -76,45 +74,61 @@ export function sources(last: Bar | null, latest: Latest | null, now: Date = new
   return [bars, `latest ${latest.price} at ${at}`].filter(Boolean).join(' · ');
 }
 
+const utcDay = (): string => new Date().toISOString().slice(0, 10);
+
+/** Today's date in UTC, looked at every minute: a time said without its
+ * date ("16:00Z") is said with it once the day has turned. */
+function useUtcDay(): string {
+  const [today, setToday] = useState(utcDay);
+  useEffect(() => {
+    const timer = window.setInterval(() => setToday(utcDay()), 60_000);
+    return () => window.clearInterval(timer);
+  }, []);
+  return today;
+}
+
 export function ChartView({ pair }: { pair: Pair }) {
   const holder = useRef<HTMLDivElement>(null);
   const engine = useRef<Engine | null>(null);
   const [intervals, setIntervals] = useState<string[] | null>(null);
   const [interval, setInterval] = useState('');
   const [problem, setProblem] = useState('');
+  const [gap, setGap] = useState<Gap | null>(null);
   const [last, setLast] = useState<Bar | null>(null);
-  const [latest, setLatest] = useState<Latest | null>(null);
   const line = useRef<PriceLine | null>(null);
+  const feed = useFeed();
+  const value = feed.values.get(priceKey(pair));
+  const latest: Latest | null = value?.f.price ? value.f : null;
+  const today = useUtcDay();
 
   useEffect(() => {
-    let gone = false;
-    let again = 0;
     setIntervals(null);
     setProblem('');
+    setGap(null);
     setLast(null);
-    setLatest(null);
     // Asked again every 30 seconds while no length is held, as the bars are
     // read again: a lake that has just asked a data plugin for them holds
-    // them once it answers.
-    const probe = () =>
-      void read<{ intervals: string[] }>('intervals', pairQuery(pair)).then((answer) => {
-        if (gone) return;
-        if (answer.refused || answer.error) {
-          setProblem(answer.refused ?? answer.error ?? '');
-          setIntervals([]);
-        } else {
-          setProblem('');
-          setIntervals(answer.intervals);
-          setInterval((held) => (answer.intervals.includes(held) ? held : (answer.intervals.at(-1) ?? '')));
-          if (answer.intervals.length) return;
-        }
-        again = window.setTimeout(probe, 30_000);
-      });
-    probe();
-    return () => {
-      gone = true;
-      window.clearTimeout(again);
-    };
+    // them once it answers. Asked again sooner after no answer.
+    const stop = poll(async () => {
+      const answer = await read<{ intervals: string[] }>('intervals', pairQuery(pair));
+      if (answer.state === 'away') {
+        setGap(gapFrom);
+        return false;
+      }
+      setGap(null);
+      if (answer.state === 'refused') {
+        setProblem(answer.why);
+        setIntervals([]);
+        return true;
+      }
+      const held = answer.data.intervals;
+      setProblem('');
+      setIntervals(held);
+      setInterval((now) => (held.includes(now) ? now : (held.at(-1) ?? '')));
+      if (held.length) stop();
+      return true;
+    }, 30);
+    return stop;
   }, [pair.label]);
 
   useEffect(() => {
@@ -129,60 +143,77 @@ export function ChartView({ pair }: { pair: Pair }) {
     engine.current = chart;
     const series = chart.addSeries('candlestick');
     line.current = null;
-    let gone = false;
-    // The latest price as its own line, never a point of the bars' series.
-    const draw = (on: Engine, now: Latest | null) => {
-      const price = now?.price ? Number(now.price) : NaN;
-      if (!now || !Number.isFinite(price)) {
-        if (line.current) on.removePrimitive(line.current);
-        line.current = null;
-        return;
-      }
-      const label = `${now.price} · ${now.dataset ?? ''} · ${since(now.at ?? '')}`;
-      if (line.current) {
-        line.current.setOptions({ price, label });
-      } else {
-        line.current = on.addPriceLine({
-          id: 'latest',
-          price,
-          label,
-          color: token('--accent', kitTheme(el).lineColor, el),
-          lineStyle: 'dashed',
-        });
-      }
-    };
-    const load = async () => {
+    let drawn = '';
+    const stop = poll(async () => {
       const answer = await barsFor(pair, interval);
-      if (gone) return;
-      if (answer.refused) {
-        setProblem(answer.refused);
-        return;
+      if (answer.state === 'away') {
+        // The bars drawn stay drawn.
+        setGap(gapFrom);
+        return false;
+      }
+      setGap(null);
+      if (answer.state === 'refused') {
+        setProblem(answer.why);
+        return true;
       }
       setProblem('');
-      const bars = answer.bars ?? [];
-      series.setData(bars.map(({ time, open, high, low, close }) => ({ time, open, high, low, close })));
-      setLast(bars.at(-1) ?? null);
-      chart.fitContent();
-      const now = await latestFor(pair);
-      if (gone) return;
-      setLatest(now);
-      draw(chart, now);
-    };
-    void load();
-    const timer = window.setInterval(load, 30_000);
+      const bars = answer.data.bars ?? [];
+      const said = JSON.stringify(bars);
+      if (said !== drawn) {
+        drawn = said;
+        series.setData(bars.map(({ time, open, high, low, close }) => ({ time, open, high, low, close })));
+        setLast(bars.at(-1) ?? null);
+        chart.fitContent();
+      }
+      return true;
+    }, 30);
     return () => {
-      gone = true;
-      window.clearInterval(timer);
+      stop();
       chart.destroy();
       engine.current = null;
       line.current = null;
     };
   }, [pair.label, interval]);
 
+  // The latest price as its own line, never a point of the bars' series;
+  // moved as the live channel says a later one.
+  useEffect(() => {
+    const el = holder.current;
+    const on = engine.current;
+    if (!el || !on) return;
+    const price = latest?.price ? Number(latest.price) : NaN;
+    if (!latest || !Number.isFinite(price)) {
+      if (line.current) on.removePrimitive(line.current);
+      line.current = null;
+      return;
+    }
+    // Drawn again when the day turns, so its time is said with its date.
+    const label = `${latest.price} · ${latest.dataset ?? ''} · ${since(latest.at ?? '')}`;
+    if (line.current) {
+      line.current.setOptions({ price, label });
+    } else {
+      line.current = on.addPriceLine({
+        id: 'latest',
+        price,
+        label,
+        color: token('--accent', kitTheme(el).lineColor, el),
+        lineStyle: 'dashed',
+      });
+    }
+  }, [pair.label, interval, latest?.price, latest?.at, latest?.dataset, today]);
+
+  const at = since(latest?.at ?? '');
+  const away = gap ?? feed.gap;
   const lastTime = last ? new Date(last.time * 1000).toISOString().replace('.000Z', 'Z') : '';
   const drawn = latest?.price && interval && !problem ? latest.price : '';
   return (
-    <div className="chart" data-chart={pair.label} data-latest-line={drawn}>
+    <div
+      className="chart"
+      data-chart={pair.label}
+      data-latest-line={drawn}
+      data-latest-at={drawn ? at : ''}
+      data-gap-since={away?.since ?? ''}
+    >
       <header className="panel-head">
         <span>{pair.label}</span>
         <span className="intervals">
@@ -207,6 +238,7 @@ export function ChartView({ pair }: { pair: Pair }) {
           {sources(last, latest)}
         </span>
       </header>
+      <Away gap={away} shown={last ? 'last bars shown' : ''} />
       {problem ? (
         <p className="refused" role="status">
           <strong>Refused:</strong> {problem}

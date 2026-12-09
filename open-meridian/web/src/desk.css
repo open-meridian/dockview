@@ -153,6 +153,14 @@ button.ghost {
   border-radius: 4px;
 }
 
+/* No answer for now: what the panel shows is kept, and this says since when. */
+.away {
+  margin: 0;
+  padding: 4px 10px;
+  color: var(--warn-ink);
+  background: var(--warn-wash);
+}
+
 .table-wrap {
   overflow: auto;
   min-width: 0;

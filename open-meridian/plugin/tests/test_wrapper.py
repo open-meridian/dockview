@@ -210,7 +210,10 @@ def test_the_desk_is_served_under_open_and_view_and_refused_under_manage_or_noth
         assert pat.get("/api/me", level).status == 200
     for level in ("admin", ""):
         assert pat.get("/", level).status == 403
-        assert pat.get("/api/blotter", level).status == 403
+        refused = pat.get("/api/blotter", level)
+        assert refused.status == 403
+        # A read's refusal is said in JSON, as the desk's script reads one.
+        assert body(refused) == {"refused": "The desk is served under Open and View."}
     assert pat.get("/datasets", "admin").status == 200
 
 
@@ -374,3 +377,244 @@ def test_a_browser_reads_a_read_tool_as_a_page_of_the_same_rows() -> None:
     assert "PLC-A2" in page and "<table" in page and "ACC-B" not in page
     assert "1.1534" in pat.get("/tools/latest-price", "read", base="INS-EUR", quote="INS-USD").text
     assert "INS-USD" in pat.get("/tools/instrument", "read", query="EUR/USD").text
+
+
+# ── The entitlement held, and the live channel ────────────────────────────
+
+
+def test_the_entitlement_answer_is_held_thirty_seconds_not_read_with_every_poll(monkeypatch) -> None:
+    from desk import book
+
+    now = [1000.0]
+    monkeypatch.setattr(book.time, "monotonic", lambda: now[0])
+    pat, sidecar = client(read={"ACC-A"})
+    pair = {"base": "INS-EUR", "quote": "INS-USD"}
+    listed = lambda: sidecar.read.count("ListDatasets")  # noqa: E731
+    assert body(pat.get("/api/bars", "read", interval="1d", **pair))["bars"]
+    assert body(pat.get("/api/bars", "read", interval="1d", **pair))["bars"]
+    assert body(pat.get("/api/price", "read", **pair))["latest"]["price"] == "1.1534"
+    assert listed() == 1, "the lake's listing is read once for every read in the window"
+    now[0] += book.DATASETS_HELD - 1
+    pat.get("/api/bars", "read", interval="1d", **pair)
+    assert listed() == 1
+    now[0] += 2
+    pat.get("/api/bars", "read", interval="1d", **pair)
+    assert listed() == 2, "and again once the window has passed"
+    # An entitlement withdrawn is said within the window's length.
+    sidecar.entitled = False
+    now[0] += book.DATASETS_HELD
+    assert "not entitled" in body(pat.get("/api/price", "read", **pair))["refused"]
+
+
+def test_a_listing_that_failed_is_asked_again_once_its_thirty_seconds_have_passed(monkeypatch) -> None:
+    from desk import book
+
+    now = [1000.0]
+    monkeypatch.setattr(book.time, "monotonic", lambda: now[0])
+    pat, sidecar = client(read={"ACC-A"})
+    answered = sidecar._operate
+    failing = [True]
+
+    async def operate(method, params):
+        if method == "ListDatasets" and failing[0]:
+            raise RuntimeError("the lake did not answer in time")
+        return await answered(method, params)
+
+    monkeypatch.setattr(sidecar, "_operate", operate)
+    with pytest.raises(RuntimeError):
+        pat.get("/api/price", "read", base="INS-EUR", quote="INS-USD")
+    failing[0] = False
+    # Held as an answer is, so a lake that is slow is not asked with every read.
+    with pytest.raises(RuntimeError):
+        pat.get("/api/price", "read", base="INS-EUR", quote="INS-USD")
+    now[0] += book.DATASETS_HELD
+    assert body(pat.get("/api/price", "read", base="INS-EUR", quote="INS-USD"))["latest"]["price"] == "1.1534"
+
+
+def live(person, pairs: str = "INS-EUR:INS-USD"):
+    answer = person.get("/live/desk", "read", pairs=pairs)
+    assert answer.status == 200, answer.body
+    return {row["key"]: row for row in body(answer)["rows"]}
+
+
+def test_the_live_channel_is_worked_out_from_views_and_reads_nothing_again() -> None:
+    pat, sidecar = client(read={"ACC-A"})
+    rows = live(pat)
+    price = rows["price:INS-EUR:INS-USD"]
+    assert price["f"] == {
+        "price": "1.1534",
+        "kind": "close",
+        "at": "2025-11-20T16:00:00Z",
+        "recorded_at": "2025-11-20T16:00:01Z",
+        "dataset": "truefx:daily",
+    }
+    assert price["source"] == "truefx:daily" and price["why"] == ""
+    assert sidecar.subscribed == [("PricesRecorded", ("INS-EUR",)), ("PositionChanged", ("ACC-A",))]
+    # A later price is delivered to the view; the channel says it with no read.
+    reads = len(sidecar.read)
+    sidecar.price("1.1600")
+    assert live(pat)["price:INS-EUR:INS-USD"]["f"]["price"] == "1.1600"
+    assert len(sidecar.read) == reads, "each view is read once, and kept current from what is delivered"
+    assert pat.get("/live/desk", "admin", pairs="INS-EUR:INS-USD").status in (403, 404), "served under Open and View alone"
+
+
+def test_the_live_channels_positions_are_cut_to_the_persons_accounts() -> None:
+    pat, sidecar = client(read={"ACC-A"})
+    rows = live(pat, "")
+    assert list(rows) == ["position:ACC-A:INS-EUR"]
+    assert rows["position:ACC-A:INS-EUR"]["f"]["quantity"] == "100000"
+    assert "ACC-B" not in json.dumps(rows)
+    sidecar.position("ACC-A", "INS-USD", "250")
+    sidecar.position("ACC-B", "INS-USD", "999")
+    rows = live(pat, "")
+    assert sorted(rows) == ["position:ACC-A:INS-EUR", "position:ACC-A:INS-USD"]
+    assert rows["position:ACC-A:INS-USD"]["f"]["quantity"] == "250"
+
+
+def test_a_person_with_no_account_opens_no_view_of_positions() -> None:
+    nobody, sidecar = client(read=())
+    assert live(nobody).keys() == {"price:INS-EUR:INS-USD"}
+    assert [row for row, _ in sidecar.subscribed] == ["PricesRecorded"], "no account named is never every account"
+
+
+def test_an_entitlement_withdrawn_while_the_channel_is_open_turns_its_prices_into_the_refusal(monkeypatch) -> None:
+    from desk import book
+
+    now = [1000.0]
+    monkeypatch.setattr(book.time, "monotonic", lambda: now[0])
+    pat, sidecar = client(read={"ACC-A"})
+    assert live(pat)["price:INS-EUR:INS-USD"]["f"]["price"] == "1.1534"
+    # Withdrawn: the view still holds the price it was delivered, and the
+    # channel says the refusal the reads say, once the listing is read again.
+    sidecar.entitled = False
+    now[0] += book.DATASETS_HELD
+    said = live(pat)["price:INS-EUR:INS-USD"]
+    assert "not entitled" in said["why"] and said["f"] == {"refused": said["why"]}, said
+    assert live(pat, "")["position:ACC-A:INS-EUR"]["f"]["quantity"] == "100000", "positions are no dataset's"
+    # Entitled again: the price again.
+    sidecar.entitled = True
+    now[0] += book.DATASETS_HELD
+    assert live(pat)["price:INS-EUR:INS-USD"]["f"]["price"] == "1.1534"
+
+
+def test_the_live_channel_says_a_refusal_and_no_price_apart_and_refuses_what_names_no_pair() -> None:
+    pat, _ = client(Sidecar(entitled=False), read={"ACC-A"})
+    said = live(pat)["price:INS-EUR:INS-USD"]
+    assert "not entitled" in said["why"] and said["f"] == {"refused": said["why"]}
+    pat, _ = client(read={"ACC-A"})
+    none = live(pat, "INS-EUR:INS-JPY")["price:INS-EUR:INS-JPY"]
+    assert none["f"] == {} and none["why"] == "The lake holds no price for it yet."
+    assert pat.get("/live/desk", "read", pairs="https://elsewhere").status == 422
+    assert pat.get("/live/desk", "read", pairs=",".join(f"INS-{n}:" for n in range(101))).status == 422
+
+
+def test_one_dataset_withdrawn_of_two_leaves_the_channel_the_price_of_the_one_still_entitled(monkeypatch) -> None:
+    from desk import book
+
+    now = [1000.0]
+    monkeypatch.setattr(book.time, "monotonic", lambda: now[0])
+    sidecar = Sidecar(latest_dataset="ecb:daily")
+    pat, _ = client(sidecar, read={"ACC-A"})
+    assert live(pat)["price:INS-EUR:INS-USD"]["f"]["dataset"] == "ecb:daily"
+    # A later price from a second dataset: the view holds both, and the newer is shown.
+    sidecar.also = {"ecb:daily"}
+    sidecar.latest_dataset = "oanda:fx"
+    sidecar.price("1.2000")
+    now[0] += book.DATASETS_HELD
+    shown = live(pat)["price:INS-EUR:INS-USD"]["f"]
+    assert (shown["price"], shown["dataset"]) == ("1.2000", "oanda:fx")
+    # An admin withdraws that dataset alone. The view keeps the row it was
+    # delivered; the channel shows the price of the dataset still entitled.
+    sidecar.withdrawn = {"oanda:fx"}
+    now[0] += book.DATASETS_HELD
+    shown = live(pat)["price:INS-EUR:INS-USD"]
+    assert (shown["f"].get("price"), shown["f"].get("dataset")) == ("1.1534", "ecb:daily"), shown
+    assert shown["source"] == "ecb:daily"
+
+
+def test_a_listing_that_cannot_be_read_freezes_nothing_and_is_not_read_with_every_tick(monkeypatch) -> None:
+    import asyncio
+
+    import meridian
+    import meridian.live
+    from desk import book
+
+    monkeypatch.setattr(meridian.live, "TICK_SECONDS", 0.05)
+    monkeypatch.setattr(meridian.live, "CONFLATE_SECONDS", 0.01)
+    # The book's own clock alone: the event loop keeps the machine's.
+    now = [1000.0]
+    monkeypatch.setattr(book, "_now", lambda: now[0])
+    pat, sidecar = client(read={"ACC-A"})
+    answered = sidecar._operate
+    failing = [False]
+    tried = [0]
+
+    async def operate(method, params):
+        if method == "ListDatasets" and failing[0]:
+            tried[0] += 1
+            raise RuntimeError("the lake did not answer in time")
+        return await answered(method, params)
+
+    monkeypatch.setattr(sidecar, "_operate", operate)
+
+    async def followed() -> None:
+        request = meridian.Request(
+            method="GET",
+            path="/live/desk/events",
+            caller=pat.caller("read"),
+            plugin=pat.plugin,
+            query={"pairs": "INS-EUR:INS-USD"},
+        )
+        stream = (await pages.dispatch(request)).stream
+
+        async def delivered() -> dict:
+            """The rows of the next change, by key, within two seconds."""
+            async for part in stream:
+                if part.startswith(b"id:"):
+                    data = json.loads(part.decode().split("data: ", 1)[1])
+                    return {row["key"]: row for row in data["rows"]}
+            raise AssertionError("the stream ended")
+
+        try:
+            first = await asyncio.wait_for(delivered(), 2)
+            assert first["price:INS-EUR:INS-USD"]["f"]["price"] == "1.1534"
+            # The lake stops answering its listing, past the time one is held.
+            failing[0] = True
+            now[0] += book.DATASETS_HELD + 1
+            sidecar.position("ACC-A", "INS-USD", "250")
+            changed = await asyncio.wait_for(delivered(), 2)
+            assert changed["position:ACC-A:INS-USD"]["f"]["quantity"] == "250", "the book's change waits on the lake"
+            assert "price:INS-EUR:INS-USD" not in changed, "the price is kept while the last listing is"
+            await asyncio.sleep(0.5)  # ten ticks
+            assert tried[0] == 1, f"the listing was read {tried[0]} times in ten ticks"
+            # Past the time the last listing is kept, the prices say they are
+            # not answered, and the positions still follow the book.
+            now[0] += book.DATASETS_KEPT
+            unread = await asyncio.wait_for(delivered(), 2)
+            assert unread["price:INS-EUR:INS-USD"]["f"] == {"unanswered": "1"}, unread
+            sidecar.position("ACC-A", "INS-USD", "300")
+            assert (await asyncio.wait_for(delivered(), 2))["position:ACC-A:INS-USD"]["f"]["quantity"] == "300"
+            # Answered again: the price again.
+            failing[0] = False
+            now[0] += book.DATASETS_HELD + 1
+            again = await asyncio.wait_for(delivered(), 2)
+            assert again["price:INS-EUR:INS-USD"]["f"]["price"] == "1.1534"
+        finally:
+            await stream.aclose()
+
+    asyncio.run(followed())
+
+
+def test_a_price_the_lake_did_not_answer_is_said_so_on_the_channel_not_as_no_price_held() -> None:
+    sidecar = Sidecar()
+    sidecar.asked_source = True
+    pat, _ = client(sidecar, read={"ACC-A"})
+    said = live(pat)["price:INS-EUR:INS-USD"]
+    # As the read says it (`/api/price`), where the lake has asked the source.
+    assert said["why"] == "The lake did not answer: truefx:daily: asked of its source, not answered yet.", said
+    assert said["f"] == {}
+    assert "did not answer" in body(pat.get("/api/price", "read", base="INS-EUR", quote="INS-USD"))["refused"]
+    # The source answers and the price is delivered: shown.
+    sidecar.asked_source = False
+    sidecar.price("1.1600")
+    assert live(pat)["price:INS-EUR:INS-USD"]["f"]["price"] == "1.1600"

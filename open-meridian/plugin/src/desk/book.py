@@ -26,9 +26,11 @@ currency's cash instrument.
 
 from __future__ import annotations
 
+import asyncio
 import base64
 import binascii
 import re
+import time
 from collections.abc import Iterable
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
@@ -49,6 +51,19 @@ ROLE = "reporting"
 #: window, its last 500 bars (`Book.bars`).
 INTERVALS = {"1m": 60 * NS, "1h": 3600 * NS, "1d": 86_400 * NS}
 
+#: How long the lake's listing of datasets is held, in seconds: the desk asks
+#: whether it is entitled with every price and every bar read, and the
+#: listing changes only when a deployment admin changes it.
+DATASETS_HELD = 30.0
+
+#: How long the last listing read is used while reading it again fails, in
+#: seconds from when it was read: past it nothing says what the plugin is
+#: entitled to, and no price is shown until the lake answers.
+DATASETS_KEPT = 120.0
+
+#: What a pair with no price says.
+NO_PRICE = "The lake holds no price for it yet."
+
 #: How many pages of one read are followed at the most: a page is the book's
 #: or the lake's own size.
 PAGES = 50
@@ -63,6 +78,11 @@ REASONS = {
     ops.UNANSWERED_REASON_NOT_KEPT: "not kept",
     ops.UNANSWERED_REASON_QUARANTINED: "quarantined",
 }
+
+
+def _now() -> float:
+    """The clock what is held is timed by."""
+    return time.monotonic()
 
 
 class Refused(Exception):
@@ -303,7 +323,31 @@ def _unanswered(page: Any) -> list[str]:
 
 @dataclass(eq=False)
 class Book(reporting.Role):
-    """The plugin's reporting role class: reads only, nothing heard."""
+    """The plugin's reporting role class: reads, and the views the desk's
+    live channel is worked out from (`plugin.subscribe`)."""
+
+    #: The lake's listing of datasets, with when it was read (`datasets`).
+    _listed: tuple[float, ops.ListDatasetsResult] | None = field(default=None, init=False, repr=False)
+    #: The last read of it that failed, with when, until one answers.
+    _failed: tuple[float, Exception] | None = field(default=None, init=False, repr=False)
+    #: The read of it in flight.
+    _reading: Any = field(default=None, init=False, repr=False)
+    #: What the lake said it does not answer of an instrument's prices, as
+    #: last read for a view that holds none, with when; and each such read
+    #: in flight.
+    _unheard: dict[str, tuple[float, list[str]]] = field(default_factory=dict, init=False, repr=False)
+    _hearing: dict[str, Any] = field(default_factory=dict, init=False, repr=False)
+
+    async def prices_of(self, base: str) -> Any:
+        """The view of an instrument's latest prices: kept current by the
+        SDK from what the lake delivers while a page shows it, the lake's
+        want for it renewed by the sidecar until the view is closed."""
+        return await self.plugin.subscribe("PricesRecorded", subjects=[base])
+
+    async def positions_of(self, accounts: Iterable[str]) -> Any:
+        """The view of the positions on the accounts given, kept current
+        from the book's changes."""
+        return await self.plugin.subscribe("PositionChanged", subjects=sorted(accounts))
 
     async def orders(self, since: ops.Watermark | None) -> ops.ListOrdersResult:
         """Every order the plugin's scope reaches, or those changed since a
@@ -333,25 +377,99 @@ class Book(reporting.Role):
                 break
         return out
 
-    async def entitlement_refusal(self) -> str:
-        """Why the plugin reads no dataset, or "" when it is entitled to one."""
-        read = await self.list_datasets()
-        allowed = {each.dataset for each in read.entitlements if each.allowed}
+    async def datasets(self) -> ops.ListDatasetsResult:
+        """The lake's listing of datasets and this plugin's entitlements,
+        held `DATASETS_HELD` seconds: one read for every panel, poll and
+        tick of a live channel in that time.
+
+        A read that fails is held as long, so a lake that is slow is not
+        asked with every tick. While it fails the last listing read is
+        answered, until it is `DATASETS_KEPT` seconds old; past that, or
+        with none read yet, the failure is raised."""
+        now = _now()
+        held = self._listed
+        if held is not None and now - held[0] < DATASETS_HELD:
+            return held[1]
+        failed = self._failed
+        if failed is None or now - failed[0] >= DATASETS_HELD:
+            try:
+                read = await self._listing()
+            except Exception as why:  # noqa: BLE001 - held, and raised below
+                failed = self._failed = (now, why)
+            else:
+                self._failed = None
+                self._listed = (now, read)
+                return read
+        if held is not None and now - held[0] < DATASETS_KEPT:
+            return held[1]
+        raise failed[1]
+
+    async def _listing(self) -> ops.ListDatasetsResult:
+        """One read of the listing, shared by everything asking meanwhile."""
+        loop = asyncio.get_running_loop()
+        reading = self._reading
+        if reading is None or reading.done() or reading.get_loop() is not loop:
+            reading = self._reading = loop.create_task(self.list_datasets())
+        return await asyncio.shield(reading)
+
+    async def entitled(self) -> tuple[frozenset[str], str]:
+        """The datasets the plugin is entitled to, and why it reads none
+        ("" when it is entitled to one)."""
+        read = await self.datasets()
         names = [each.dataset for each in read.datasets]
-        if allowed & set(names):
-            return ""
+        allowed = frozenset(each.dataset for each in read.entitlements if each.allowed) & frozenset(names)
+        if allowed:
+            return allowed, ""
         if not names:
             # The sidecar lists only what the plugin is entitled to, so an
             # entitlement withdrawn and a dataset never licensed read the same.
-            return (
+            return allowed, (
                 "This plugin is not entitled to any dataset: a deployment admin "
                 "licenses one and entitles this plugin to it on Data sources."
             )
-        return (
+        return allowed, (
             "This plugin is not entitled to "
             + ", ".join(sorted(names))
             + ": a deployment admin entitles it on Data sources."
         )
+
+    async def entitlement_refusal(self) -> str:
+        """Why the plugin reads no dataset, or "" when it is entitled to one."""
+        return (await self.entitled())[1]
+
+    @staticmethod
+    def of_entitled(rows: Iterable[Any], allowed: frozenset[str]) -> list[Any]:
+        """The rows of the datasets the plugin is entitled to now. A view
+        keeps every row it was delivered, a dataset's withdrawn since among
+        them; a read answers none of those, and neither does the channel."""
+        kept = []
+        for row in rows:
+            source = row.meta.source
+            if source.dataset in allowed or f"{source.instance_id}:{source.dataset}" in allowed:
+                kept.append(row)
+        return kept
+
+    async def hear(self, base: str) -> None:
+        """Reads what the lake does not answer of an instrument's prices:
+        a view says only the rows it holds, so one that holds none cannot
+        say whether the lake holds no price or did not answer."""
+        try:
+            said = _unanswered(await self.list_prices(subjects=[meridian.SubjectRef(entity_id=base)]))
+        except Exception:  # noqa: BLE001 - said as not answered
+            said = ["the lake: not answered"]
+        self._unheard[base] = (_now(), sorted(set(said)))
+
+    def unanswered(self, base: str) -> str:
+        """What a read says where the lake did not answer an instrument's
+        prices, or "" where it answered; as `hear` last read it, read again
+        behind this call once `DATASETS_HELD` seconds old. Waits on nothing."""
+        held = self._unheard.get(base)
+        if held is None or _now() - held[0] >= DATASETS_HELD:
+            loop = asyncio.get_running_loop()
+            hearing = self._hearing.get(base)
+            if hearing is None or hearing.done() or hearing.get_loop() is not loop:
+                self._hearing[base] = loop.create_task(self.hear(base))
+        return "The lake did not answer: " + "; ".join(held[1]) + "." if held and held[1] else ""
 
     async def instrument_of(self, scheme: str, value: str, source: str = "") -> str:
         found = await self.resolve_identifier(
@@ -363,7 +481,7 @@ class Book(reporting.Role):
         """The instrument a source the desk reads holds by its own symbol,
         `symbol:<word>@<instance>`: each instance of the datasets the plugin
         is entitled to, in name order, the first found."""
-        read = await self.list_datasets()
+        read = await self.datasets()
         instances = sorted({each.dataset.partition(":")[0] for each in read.entitlements if each.allowed})
         for instance in instances:
             instrument = await self.instrument_of("symbol", word, instance)
@@ -423,19 +541,16 @@ class Book(reporting.Role):
     def _quoted(meta_subject_money: Any, quote: str) -> bool:
         return not quote or meta_subject_money.instrument_id == quote
 
-    async def latest(self, base: str, quote: str) -> dict[str, str]:
-        """The latest price of the pair, with its time and dataset."""
-        why = await self.entitlement_refusal()
-        if why:
-            raise Refused(why)
-        page = await self.list_prices(subjects=[meridian.SubjectRef(entity_id=base)])
-        prices = [p for p in page.prices if self._quoted(p.price, quote)]
-        if not prices:
-            unanswered = _unanswered(page)
-            if unanswered:
-                raise Refused("The lake did not answer: " + "; ".join(sorted(set(unanswered))) + ".")
-            return {}
-        newest = max(prices, key=lambda p: (p.meta.valid_from_ns, p.meta.recorded_at_ns))
+    def newest(self, prices: Iterable[Any], quote: str) -> Any | None:
+        """The newest of the prices in the pair's quote currency, or None."""
+        quoted = [p for p in prices if self._quoted(p.price, quote)]
+        if not quoted:
+            return None
+        return max(quoted, key=lambda p: (p.meta.valid_from_ns, p.meta.recorded_at_ns))
+
+    @staticmethod
+    def said(newest: Any) -> dict[str, str]:
+        """A price as the watchlist shows it, with its time and dataset."""
         return {
             "price": number(newest.price.amount),
             "kind": _name(ops.PriceKind, newest.kind, "PRICE_KIND_"),
@@ -443,6 +558,20 @@ class Book(reporting.Role):
             "recorded_at": moment(newest.meta.recorded_at_ns),
             "dataset": newest.meta.source.dataset,
         }
+
+    async def latest(self, base: str, quote: str) -> dict[str, str]:
+        """The latest price of the pair, with its time and dataset."""
+        why = await self.entitlement_refusal()
+        if why:
+            raise Refused(why)
+        page = await self.list_prices(subjects=[meridian.SubjectRef(entity_id=base)])
+        newest = self.newest(page.prices, quote)
+        if newest is None:
+            unanswered = _unanswered(page)
+            if unanswered:
+                raise Refused("The lake did not answer: " + "; ".join(sorted(set(unanswered))) + ".")
+            return {}
+        return self.said(newest)
 
     async def bars(self, base: str, quote: str, interval_ns: int, most: int = 500) -> list[dict[str, Any]]:
         """The pair's bars of one length, oldest first, as the chart takes
