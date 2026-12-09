@@ -7,8 +7,10 @@
 //   asked what the wrapper cannot answer (400, 403): said as a refusal;
 // - `away`: no answer -- the request failed or was not answered in
 //   `TIMEOUT` milliseconds, the answer was an error status (a timeout's 504,
-//   an overload's 503, a gateway's 502 among them), or it was not JSON. The panel keeps what it shows, marks since when, and asks
-//   again by itself (`poll`), no sooner than a `Retry-After` it was given.
+//   an overload's 503, a gateway's 502, a sidecar's own 401 among them), or
+//   it was not JSON. The panel keeps what it shows, marks since when, and
+//   asks again by itself (`poll`), no sooner than a `Retry-After` it was
+//   given.
 //
 // The dashboard's session ending is no state of a panel: a desk that is the
 // whole window leaves for sign-in (`sessionEnded`), so no window stays open
@@ -32,8 +34,9 @@ function retryAfter(answer: Response): void {
   if (Number.isFinite(seconds) && seconds > 0) notBefore = Date.now() + Math.min(seconds, RETRY_AFTER_MOST) * 1000;
 }
 
-/** What one request came to: an answer, or the sign that the session ended. */
-type Asked<T> = Answer<T> | { state: 'signedOut' };
+/** What one request came to: an answer, or the host's sign that the
+ * session ended. */
+type Asked<T> = Answer<T> | { state: 'sentToSignIn' };
 
 async function request<T>(route: string, query: Record<string, string>): Promise<Asked<T>> {
   const params = new URLSearchParams(query).toString();
@@ -48,12 +51,14 @@ async function request<T>(route: string, query: Record<string, string>): Promise
       cache: 'no-store',
       signal: cut.signal,
     });
-    // The dashboard's session ended: the request was sent to sign in (a
-    // redirect a script cannot follow) or answered 401. Any 401 is read so
-    // for now; once the dashboard's 401 carries its host marker, this is to
-    // key on that.
-    if (answer.type === 'opaqueredirect' || (answer.status >= 300 && answer.status < 400) || answer.status === 401) {
-      return { state: 'signedOut' };
+    // The plugin's host sends a request to sign in once its session ended:
+    // a redirect, which a script cannot follow. The host's own 401 for a
+    // script's request, carrying its marker, is to be read here too once
+    // the dashboard sends it. A 401 with no such marker is not the host's:
+    // a sidecar answers 401 for reasons of its own (a signing key it does
+    // not hold yet), and that is no answer, never a session's end.
+    if (answer.type === 'opaqueredirect' || (answer.status >= 300 && answer.status < 400)) {
+      return { state: 'sentToSignIn' };
     }
     if (answer.status === 403) return { state: 'refused', why: (await answer.text()).trim() };
     if (!answer.ok && answer.status !== 400) {
@@ -79,10 +84,10 @@ let left = false;
 let confirming: Promise<boolean> | null = null;
 
 /** The session ended, as the read of who is asking says too: one read, so a
- * single route answering 401 for a reason of its own sends nobody away. */
+ * single route sent elsewhere for a reason of its own sends nobody away. */
 function confirmed(): Promise<boolean> {
   confirming ??= request<object>(WHO, {})
-    .then((me) => me.state === 'signedOut')
+    .then((me) => me.state === 'sentToSignIn')
     .finally(() => {
       confirming = null;
     });
@@ -120,7 +125,7 @@ function sessionEnded(): void {
 
 export async function ask<T>(route: string, query: Record<string, string> = {}): Promise<Answer<T>> {
   const asked = await request<T>(route, query);
-  if (asked.state !== 'signedOut') {
+  if (asked.state !== 'sentToSignIn') {
     if (asked.state !== 'away') answered = true;
     return asked;
   }

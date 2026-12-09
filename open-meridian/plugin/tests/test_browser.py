@@ -722,7 +722,7 @@ def failing(how: str):
             # As the dashboard answers a plugin's host once its session ended.
             route.fulfill(status=303, headers={"location": "http://dashboard.invalid/plugins/desk/enter"})
         elif how == "401":
-            # As it is to answer a script's request then.
+            # A 401 that carries no marker of the dashboard's: not its answer.
             route.fulfill(status=401, content_type="application/json", body='{"error": "signed out"}')
         else:
             route.fulfill(status=int(how), content_type="text/plain", body="The page failed; the plugin's log says why.")
@@ -811,7 +811,7 @@ def arrivals(page) -> list[str]:
     return gone
 
 
-@pytest.mark.parametrize("how", ["303", "401"])
+@pytest.mark.parametrize("how", ["303"])
 def test_a_session_that_ended_sends_the_window_to_the_desks_address_once_and_never_again(how: str) -> None:
     process, base = serve()
     try:
@@ -823,8 +823,8 @@ def test_a_session_that_ended_sends_the_window_to_the_desks_address_once_and_nev
             opened(page, base)
             assert gone == [base + "/"], gone
             # The session ends: every request of the desk's script is sent to
-            # sign in, or answered 401. The window goes to the desk's own
-            # address, which the host would route through sign-in.
+            # sign in. The window goes to the desk's own address, which the
+            # host would route through sign-in.
             fail = failing(how)
             page.route(SCRIPTED, fail)
             for _ in range(60):
@@ -856,7 +856,8 @@ def test_a_session_that_ended_sends_the_window_to_the_desks_address_once_and_nev
         process.kill()
 
 
-def test_one_route_answering_401_while_the_person_is_signed_in_sends_nobody_away() -> None:
+@pytest.mark.parametrize("how", ["303", "401"])
+def test_one_route_sent_elsewhere_or_answering_401_while_the_person_is_signed_in_sends_nobody_away(how: str) -> None:
     process, base = serve()
     try:
         with playwright.sync_playwright() as p:
@@ -867,7 +868,7 @@ def test_one_route_answering_401_while_the_person_is_signed_in_sends_nobody_away
             last = opened(page, base)
             asked: list[str] = []
             page.on("request", lambda r: asked.append(r.url))
-            page.route(re.compile(r"/api/bars"), failing("401"))
+            page.route(re.compile(r"/api/bars"), failing(how))
             pass_time(page, 10)
             assert gone == [base + "/"], f"the window left: {gone}"
             assert page.evaluate("window.__opened") == 1
@@ -893,7 +894,7 @@ def test_a_session_that_ended_closes_a_popped_out_window() -> None:
                 page.click("button[data-action=popout]")
             out = popup.value
             out.wait_for_selector("[data-panel]", timeout=10_000)
-            page.route(SCRIPTED, failing("401"))
+            page.route(SCRIPTED, failing("303"))
             for _ in range(600):
                 if len(gone) > 1 and out.is_closed():
                     break
@@ -944,10 +945,10 @@ def test_the_wrapper_gone_for_ten_minutes_drops_the_stream_and_the_desk_is_curre
         process.kill()
 
 
-@pytest.mark.parametrize("how", ["gone", "401"])
+@pytest.mark.parametrize("how", ["gone", "303"])
 def test_the_gap_line_at_each_width_with_no_sideways_scroll(how: str) -> None:
     # The wrapper gone; or a session that ended, the window back on the desk
-    # after sign-in and its requests still answered 401.
+    # after sign-in and its requests still sent to sign in.
     name = "no-answer" if how == "gone" else "session-ended-still-unanswered"
     with playwright.sync_playwright() as p:
         browser = p.chromium.launch()
@@ -1222,6 +1223,50 @@ def test_framed_in_another_origins_page_a_session_that_ended_marks_the_gap_and_s
             assert desk.locator(f"{QUOTE} .price").inner_text() == "1.1534"
             assert re.search(r"No answer since \d\d:\d\d:\d\dZ", desk.locator(f"{CHART} .away").inner_text())
             assert "Refused" not in desk.locator(".desk").inner_text()
+            browser.close()
+    finally:
+        process.kill()
+
+
+# ── A 401 that is not the dashboard's ──────────────────────────────────────
+
+
+def test_a_sidecars_401_on_every_route_is_no_answer_never_a_session_that_ended() -> None:
+    process, base = serve()
+    try:
+        with playwright.sync_playwright() as p:
+            browser = p.chromium.launch()
+            page = browser.new_page(viewport={"width": 1280, "height": 860})
+            page.clock.install()
+            gone = arrivals(page)
+            last = opened(page, base)
+
+            # As a sidecar answers while the dashboard's signing key is
+            # changed and it does not hold the new one yet: the person is
+            # signed in, and who is asking is answered 401 as every route is.
+            def unsigned(route) -> None:
+                route.fulfill(
+                    status=401,
+                    content_type="text/plain",
+                    body="the assertion is signed by K2, which this sidecar does not hold",
+                )
+
+            page.route(SCRIPTED, unsigned)
+            pass_time(page, 10)
+            assert gone == [base + "/"], f"the window left: {gone}"
+            assert page.evaluate("window.__opened") == 1
+            chart = page.locator(CHART)
+            assert chart.locator("[data-last-bar]").get_attribute("data-last-bar") == last
+            assert re.search(r"No answer since \d\d:\d\d:\d\dZ; last bars shown", chart.inner_text())
+            assert page.locator("[data-panel=blotter] .away").count() == 1
+            assert page.locator("[data-panel=watchlist] .away").count() == 1
+            assert "Refused" not in page.locator(".desk").inner_text()
+            # The sidecar holds the key: current again, with no reload.
+            page.unroute(SCRIPTED, unsigned)
+            tell(base, "price?amount=1.1600")
+            until(page, f"document.querySelector(\"{QUOTE} .price\").innerText === '1.1600'")
+            until(page, "document.querySelectorAll('.away').length === 0")
+            assert page.evaluate("window.__opened") == 1 and gone == [base + "/"], gone
             browser.close()
     finally:
         process.kill()
