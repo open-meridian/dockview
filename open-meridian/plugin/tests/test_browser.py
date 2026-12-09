@@ -1270,3 +1270,67 @@ def test_a_sidecars_401_on_every_route_is_no_answer_never_a_session_that_ended()
             browser.close()
     finally:
         process.kill()
+
+
+def test_a_sidecars_403_is_no_answer_and_only_the_wrappers_own_is_a_refusal() -> None:
+    process, base = serve()
+    try:
+        with playwright.sync_playwright() as p:
+            browser = p.chromium.launch()
+            page = browser.new_page(viewport={"width": 1280, "height": 860})
+            page.clock.install()
+            last = opened(page, base)
+            bars = re.compile(r"/api/bars")
+
+            # As a sidecar answers when its clock and the dashboard's differ.
+            def skewed(route) -> None:
+                route.fulfill(status=403, content_type="text/plain", body="the assertion is out of date")
+
+            page.route(bars, skewed)
+            pass_time(page, 2)
+            chart = page.locator(CHART)
+            said = chart.inner_text()
+            assert "Refused" not in said and "out of date" not in said, said
+            assert re.search(r"No answer since \d\d:\d\d:\d\dZ; last bars shown", said), said
+            assert chart.locator("[data-last-bar]").get_attribute("data-last-bar") == last
+            page.unroute(bars, skewed)
+            # The wrapper's own refusal, as it answers one: said as a refusal.
+            refusal = '{"refused": "The desk is served under Open and View."}'
+            page.route(bars, lambda route: route.fulfill(status=403, content_type="application/json", body=refusal))
+            until(page, f"document.querySelector(\"{CHART} .refused\")?.innerText.includes('Open and View')")
+            assert page.locator(f"{CHART} .away").count() == 0
+            browser.close()
+    finally:
+        process.kill()
+
+
+def test_who_is_asking_answered_403_as_the_page_opens_leaves_the_kept_watchlist_kept() -> None:
+    process, base = serve()
+    try:
+        with playwright.sync_playwright() as p:
+            browser = p.chromium.launch()
+            page = browser.new_page(viewport={"width": 1280, "height": 860})
+            opened(page, base)
+            page.fill("#watch-add", "EUR/GBP")
+            page.click(".watch-add button")
+            page.wait_for_selector("[data-panel=watchlist] tr[data-pair='EUR/GBP']", timeout=10_000)
+            assert watched(page) == ["EUR/USD", "EUR/GBP"]
+            # The page opens again while the sidecar's clock is off: who is
+            # asking is answered 403 for a while.
+            me = re.compile(r"/api/me")
+
+            def skewed(route) -> None:
+                route.fulfill(status=403, content_type="text/plain", body="the assertion is out of date")
+
+            page.route(me, skewed)
+            page.reload()
+            page.wait_for_selector(f"{CHART} [data-last-bar]:not([data-last-bar=''])", state="attached", timeout=30_000)
+            page.wait_for_timeout(1_000)
+            page.unroute(me, skewed)
+            soon(page, "document.querySelectorAll('[data-panel=watchlist] tr[data-pair]').length === 2", seconds=20)
+            assert watched(page) == ["EUR/USD", "EUR/GBP"], "the kept watchlist was emptied"
+            page.reload()
+            page.wait_for_selector("[data-panel=watchlist] tr[data-pair='EUR/GBP']", timeout=10_000)
+            browser.close()
+    finally:
+        process.kill()

@@ -78,6 +78,9 @@ WEB = Path("/plugin/web")
 #: The levels the desk is served under: Open and View.
 SERVED = frozenset({sidecar_pb2.ACCESS_LEVEL_WRITE, sidecar_pb2.ACCESS_LEVEL_READ})
 
+#: What a session at any other level is told.
+NOT_SERVED = "The desk is served under Open and View."
+
 CSP = "; ".join(
     [
         "default-src 'self'",
@@ -148,7 +151,11 @@ class Desk(meridian.Pages):
         if live or (declared in self._declared_paths() and request.path != "/"):
             return await super().dispatch(request)
         if request.caller.level not in SERVED:
-            return _said(403, "The desk is served under Open and View.")
+            # A read's refusal in JSON, as the desk's script reads one: any
+            # other 403 it is answered is a sidecar's, and no refusal.
+            if request.path.startswith("/api/"):
+                return _json({"refused": NOT_SERVED}, 403)
+            return _said(403, NOT_SERVED)
         if method not in ("GET", "HEAD"):
             return _said(405, "The desk reads; it takes no change.")
         answer = await self._serve(request)

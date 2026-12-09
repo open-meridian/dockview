@@ -110,14 +110,15 @@ export function restore(host: string, subject: string): void {
 }
 
 /** Reads who is asking, and restores their watchlist; asked again until it
- * is answered, so a read that failed as the page opened leaves the list
- * kept. Opens the live channel, whatever is watched. */
+ * is answered with the person, so a read that failed or was refused as the
+ * page opened leaves the list kept. Opens the live channel, whatever is
+ * watched. */
 export function startKeeping(): void {
   show(state.picked ? [...state.watched, state.picked] : state.watched);
   poll(async () => {
     const me = await read<{ subject?: string }>('me');
-    if (me.state === 'away') return false;
-    restore(window.location.host, me.state === 'ok' ? (me.data.subject ?? '') : '');
+    if (me.state !== 'ok') return false;
+    restore(window.location.host, me.data.subject ?? '');
     return true;
   }, 30, true);
 }

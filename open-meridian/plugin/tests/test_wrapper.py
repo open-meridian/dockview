@@ -210,7 +210,10 @@ def test_the_desk_is_served_under_open_and_view_and_refused_under_manage_or_noth
         assert pat.get("/api/me", level).status == 200
     for level in ("admin", ""):
         assert pat.get("/", level).status == 403
-        assert pat.get("/api/blotter", level).status == 403
+        refused = pat.get("/api/blotter", level)
+        assert refused.status == 403
+        # A read's refusal is said in JSON, as the desk's script reads one.
+        assert body(refused) == {"refused": "The desk is served under Open and View."}
     assert pat.get("/datasets", "admin").status == 200
 
 

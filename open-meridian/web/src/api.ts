@@ -3,14 +3,14 @@
 //
 // A read ends one of three ways, and a panel shows each apart:
 // - `ok`: its data;
-// - `refused`: the deployment declined it (`{refused: "..."}`), or the desk
-//   asked what the wrapper cannot answer (400, 403): said as a refusal;
+// - `refused`: the deployment or the wrapper declined it, said in JSON
+//   (`{refused: "..."}`, or a 400's `{error: "..."}`): said as a refusal;
 // - `away`: no answer -- the request failed or was not answered in
 //   `TIMEOUT` milliseconds, the answer was an error status (a timeout's 504,
-//   an overload's 503, a gateway's 502, a sidecar's own 401 among them), or
-//   it was not JSON. The panel keeps what it shows, marks since when, and
-//   asks again by itself (`poll`), no sooner than a `Retry-After` it was
-//   given.
+//   an overload's 503, a gateway's 502, a sidecar's own 401 or 403 among
+//   them), or it was not JSON. The panel keeps what it shows, marks since
+//   when, and asks again by itself (`poll`), no sooner than a `Retry-After`
+//   it was given.
 //
 // The dashboard's session ending is no state of a panel: a desk that is the
 // whole window leaves for sign-in (`sessionEnded`), so no window stays open
@@ -60,14 +60,15 @@ async function request<T>(route: string, query: Record<string, string>): Promise
     if (answer.type === 'opaqueredirect' || (answer.status >= 300 && answer.status < 400)) {
       return { state: 'sentToSignIn' };
     }
-    if (answer.status === 403) return { state: 'refused', why: (await answer.text()).trim() };
-    if (!answer.ok && answer.status !== 400) {
+    if (!answer.ok && answer.status !== 400 && answer.status !== 403) {
       retryAfter(answer);
       return { state: 'away' };
     }
+    // A refusal is said in JSON, by the wrapper. A 403 in other words is a
+    // sidecar's (an assertion out of date, say): not JSON, so no answer.
     const said = (await answer.json()) as T & { refused?: string; error?: string };
     if (said.refused || said.error) return { state: 'refused', why: said.refused ?? said.error ?? '' };
-    return { state: 'ok', data: said };
+    return answer.ok ? { state: 'ok', data: said } : { state: 'away' };
   } catch {
     return { state: 'away' };
   } finally {
