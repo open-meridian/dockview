@@ -2,7 +2,7 @@
 
 ## 0.3.5
 
-- Changed: the watchlist's prices, the chart's latest-price line and the positions update as each change is recorded, with no poll.
+- Changed: the watchlist's prices, the chart's latest-price line and the positions update as each change is recorded. Where the dashboard serves no kit, they are read every 15 seconds.
 - Fixed: a desk left open recovers by itself. With no answer it keeps the last data and says since when; no reload is needed.
 - Fixed: a failed request is no longer shown as "Refused".
 - Changed: the plugin's entitlement is read at most every 30 seconds, not with every price and bar read.
