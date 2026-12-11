@@ -76,7 +76,7 @@ def test_the_blotter_is_newest_first_with_each_rows_state_and_last_change() -> N
     ]
     first = rows[0]
     assert first["kind"] == "placement" and first["state"] == "working"
-    assert first["last_change"] == "book-0 #7" and first["at"] == "2025-11-20T15:31:00Z"
+    assert first["last_change"] == "book-0 #7" and first["at"] == "2026-12-08T15:31:00Z"
     fill = next(r for r in rows if r["kind"] == "fill")
     assert fill["price"] == "1.1518 USD" and fill["state"] == "matched"
 
@@ -107,7 +107,7 @@ def test_the_lookup_points_at_a_pair_by_its_codes() -> None:
 def test_the_latest_price_and_the_bars_with_their_times() -> None:
     pat, _ = client(read={"ACC-A"})
     latest = body(pat.get("/api/price", "read", base="INS-EUR", quote="INS-USD"))["latest"]
-    assert latest["price"] == "1.1534" and latest["at"] == "2025-11-20T16:00:00Z"
+    assert latest["price"] == "1.1534" and latest["at"] == "2026-12-08T16:00:00Z"
     assert latest["dataset"] == "truefx:daily"
     bars = body(pat.get("/api/bars", "read", base="INS-EUR", quote="INS-USD", interval="1d"))["bars"]
     assert len(bars) == 60 and bars[0]["time"] < bars[-1]["time"]
@@ -450,8 +450,8 @@ def test_the_live_channel_is_worked_out_from_views_and_reads_nothing_again() -> 
     assert price["f"] == {
         "price": "1.1534",
         "kind": "close",
-        "at": "2025-11-20T16:00:00Z",
-        "recorded_at": "2025-11-20T16:00:01Z",
+        "at": "2026-12-08T16:00:00Z",
+        "recorded_at": "2026-12-08T16:00:01Z",
         "dataset": "truefx:daily",
     }
     assert price["source"] == "truefx:daily" and price["why"] == ""

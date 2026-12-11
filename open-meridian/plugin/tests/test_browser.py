@@ -126,6 +126,15 @@ def test_the_default_layout_at_each_width_with_no_sideways_scroll_and_no_route_o
                     "[document.documentElement.scrollWidth, document.documentElement.clientWidth]"
                 )
                 assert scroll <= room, f"{scroll}px wide in {room}px at {width}"
+                if width == 1280:
+                    # Wide, the blotter is drawn beside the chart: its rows,
+                    # each instrument named, before the shot.
+                    page.wait_for_selector("[data-panel=blotter] tbody tr", timeout=30_000)
+                    page.wait_for_function(
+                        "() => [...document.querySelectorAll('td.instrument')]"
+                        ".every(td => !/^(INS|LCL)-/.test(td.textContent))",
+                        timeout=10_000,
+                    )
                 shot(page, f"desk-{width}")
                 assert outside(asked, base) == [], outside(asked, base)
                 page.close()
@@ -147,12 +156,12 @@ def test_watchlist_chart_picker_and_blotter() -> None:
             assert row.locator(".price").inner_text() == "1.1534"
             # Its time without the year, which keeps the row on one line; the
             # whole moment on the cell. And its dataset.
-            assert row.locator(".time").inner_text() == "20 Nov 16:00Z"
-            assert row.locator(".time").get_attribute("data-at") == "2025-11-20T16:00:00Z"
+            assert row.locator(".time").inner_text() == "8 Dec 16:00Z"
+            assert row.locator(".time").get_attribute("data-at") == "2026-12-08T16:00:00Z"
             assert row.locator(".dataset").inner_text() == "truefx:daily"
             # The chart: bars, the last one's time and close.
             last = page.locator("[data-chart='EUR/USD'] [data-last-bar]")
-            assert last.get_attribute("data-last-bar") == "2025-11-19T00:00:00Z"
+            assert last.get_attribute("data-last-bar") == "2026-12-07T00:00:00Z"
             assert page.locator("[data-chart='EUR/USD'] canvas").count() > 0
             # The blotter: Pat's account's rows only, newest first.
             accounts = page.locator("[data-panel=blotter] [data-accounts]").get_attribute("data-accounts")
@@ -215,6 +224,53 @@ def test_a_blotter_or_positions_row_clicked_charts_its_instrument_at_each_width(
                     )
                     assert tall <= window, f"{tall}px tall in {window}px at {width}, {picked} picked"
                 shot(page, f"desk-row-picked-{width}")
+                page.close()
+            browser.close()
+    finally:
+        process.kill()
+
+
+def test_the_blotter_and_positions_name_each_instrument_as_its_row_charts_it_with_the_id_on_hover() -> None:
+    """The Instrument column of the blotter and of the positions read
+    INS-EUR, the record's ID. Each names its instrument as a click on its row
+    charts it: by the pair the watchlist holds it in (EUR/USD), else a
+    currency by its code against its price's currency (GBP/USD, USD/JPY) or
+    alone (GBP); the ID is on hover. At each width the page does not scroll
+    sideways and fits the window."""
+    blotter = {"INS-EUR": "EUR/USD", "INS-GBP": "GBP/USD", "INS-USD": "USD/JPY"}
+    held = {"INS-EUR": "EUR/USD", "INS-GBP": "GBP", "INS-USD": "USD"}
+    process, base = serve(accounts="ACC-A,ACC-B")
+    try:
+        with playwright.sync_playwright() as p:
+            browser = p.chromium.launch()
+            for width in WIDTHS:
+                page = browser.new_page(viewport={"width": width, "height": 860})
+                page.goto(base + "/")
+                page.locator("[data-chart='EUR/USD'] [data-last-bar]").wait_for(timeout=30_000)
+                for panel, named in (("blotter", blotter), ("positions", held)):
+                    show(page, panel)
+                    page.locator(f"[data-panel={panel}] tbody tr").first.wait_for(timeout=30_000)
+                    for instrument, label in named.items():
+                        cell = page.locator(f"[data-panel={panel}] tbody tr[data-instrument='{instrument}'] td.instrument")
+                        assert cell.count() > 0, f"no {instrument} row in the {panel} at {width}"
+                        for each in range(cell.count()):
+                            page.wait_for_function(
+                                "([cells, at, label]) => document.querySelectorAll(cells)[at]?.textContent === label",
+                                arg=[
+                                    f"[data-panel={panel}] tbody tr[data-instrument='{instrument}'] td.instrument",
+                                    each,
+                                    label,
+                                ],
+                                timeout=10_000,
+                            )
+                            assert cell.nth(each).get_attribute("title") == instrument
+                    wide, room = sideways(page)
+                    assert wide <= room, f"{wide}px wide in {room}px at {width}, the {panel} shown"
+                    tall, window = page.evaluate(
+                        "[document.documentElement.scrollHeight, document.documentElement.clientHeight]"
+                    )
+                    assert tall <= window, f"{tall}px tall in {window}px at {width}, the {panel} shown"
+                    shot(page, f"desk-{panel}-named-{width}")
                 page.close()
             browser.close()
     finally:
@@ -392,7 +448,7 @@ def test_a_pair_added_in_the_watchlists_own_field_is_watched_and_charted_when_cl
             page.locator("[data-panel=watchlist] tr[data-pair='EUR/USD'] .price").wait_for(timeout=30_000)
             usd = page.locator("[data-chart='EUR/USD'] [data-last-bar]:not([data-last-bar=''])")
             usd.wait_for(timeout=30_000)
-            assert usd.get_attribute("data-last-bar") == "2025-11-19T00:00:00Z"
+            assert usd.get_attribute("data-last-bar") == "2026-12-07T00:00:00Z"
             # What the master holds nothing for is refused as the picker refuses it.
             page.fill("#watch-add", "XYZ/ABC")
             page.click("[data-panel=watchlist] .watch-add button[type=submit]")
@@ -409,13 +465,13 @@ def test_a_pair_added_in_the_watchlists_own_field_is_watched_and_charted_when_cl
             assert page.locator("[data-chart='EUR/USD']").count() == 1
             # Clicked: the chart's header and bars move to it.
             gbp.locator("button.link").click()
-            moved = page.locator("[data-chart='EUR/GBP'] [data-last-bar='2025-11-18T00:00:00Z']")
+            moved = page.locator("[data-chart='EUR/GBP'] [data-last-bar='2026-12-06T00:00:00Z']")
             moved.wait_for(timeout=30_000)
             assert page.locator("[data-chart='EUR/GBP'] .panel-head").first.inner_text().startswith("EUR/GBP")
             assert page.locator("[data-panel=watchlist] tr[data-pair='EUR/GBP'].active").count() == 1
             # And back to the first.
             page.locator("[data-panel=watchlist] tr[data-pair='EUR/USD'] button.link").click()
-            page.locator("[data-chart='EUR/USD'] [data-last-bar='2025-11-19T00:00:00Z']").wait_for(timeout=30_000)
+            page.locator("[data-chart='EUR/USD'] [data-last-bar='2026-12-07T00:00:00Z']").wait_for(timeout=30_000)
             shot(page, "watchlist-added")
             browser.close()
     finally:
@@ -521,7 +577,7 @@ def test_the_chart_draws_the_latest_price_and_names_both_datasets_when_they_diff
                 soon(page, "document.querySelector(\"[data-chart='EUR/USD']\").dataset.latestLine === '1.1534'")
                 text = said.inner_text()
                 if both:
-                    assert text == "bars: truefx:daily to 19 Nov · latest: kraken:daily 1.1534 at 20 Nov 16:00Z", text
+                    assert text == "bars: truefx:daily to 7 Dec · latest: kraken:daily 1.1534 at 8 Dec 16:00Z", text
                 else:
                     assert "kraken" not in text and "truefx:daily" in text and "1.1534" in text, text
                 # The watchlist's row names the latest price's dataset too.
@@ -1446,8 +1502,8 @@ def test_the_latest_prices_time_is_said_with_its_date_once_utc_midnight_has_pass
         with playwright.sync_playwright() as p:
             browser = p.chromium.launch()
             page = browser.new_page(viewport={"width": 1280, "height": 860})
-            # The evening of the stand-in's latest price, 2025-11-20T16:00Z.
-            page.clock.install(time="2025-11-20T23:50:00Z")
+            # The evening of the stand-in's latest price, 2026-12-08T16:00Z.
+            page.clock.install(time="2026-12-08T23:50:00Z")
             opened(page, base)
             chart = page.locator(CHART)
             page.wait_for_selector(f"{CHART}[data-latest-line='1.1534']", timeout=10_000)
@@ -1455,8 +1511,8 @@ def test_the_latest_prices_time_is_said_with_its_date_once_utc_midnight_has_pass
             assert "at 16:00Z" in chart.locator(".panel-head .muted").inner_text()
             # Past midnight with no later price: yesterday's time is said with its date.
             pass_time(page, 15)
-            assert chart.get_attribute("data-latest-at") == "20 Nov 16:00Z", "the line still reads as today's time"
-            assert "at 20 Nov 16:00Z" in chart.locator(".panel-head .muted").inner_text()
+            assert chart.get_attribute("data-latest-at") == "8 Dec 16:00Z", "the line still reads as today's time"
+            assert "at 8 Dec 16:00Z" in chart.locator(".panel-head .muted").inner_text()
             browser.close()
     finally:
         process.kill()

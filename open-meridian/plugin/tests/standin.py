@@ -37,7 +37,7 @@ DATASET = "truefx:daily"
 CASH = {"EUR": "INS-EUR", "USD": "INS-USD", "GBP": "INS-GBP", "JPY": "INS-JPY"}
 #: The latest price of EUR in USD the stand-in answers, and its time.
 LATEST = "1.1534"
-LATEST_NS = 1_763_654_400_000_000_000  # 2025-11-20T16:00:00Z
+LATEST_NS = 1_796_745_600_000_000_000  # 2026-12-08T16:00:00Z
 #: The latest price of EUR in GBP the stand-in answers, at the same time.
 LATEST_GBP = "0.8712"
 #: A listed security the master holds by its FIGI and by its sources' own

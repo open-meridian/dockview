@@ -1,9 +1,10 @@
 # Overview
 
-A read-only trading desk on this deployment: panels a person docks, tabs and
-floats, built with Dockview's MIT packages, with OpenAlgo Charts for the price
-chart. The plugin reads through its sidecar, at its own scope, and shows each
-person only the rows of the accounts they may read on it.
+A trading desk on this deployment: panels a person docks, tabs and floats,
+built with Dockview's MIT packages, with OpenAlgo Charts for the price chart.
+It shows the orders in the deployment's book and places none. The plugin reads
+through its sidecar, at its own scope, and shows each person only the rows of
+the accounts they may read on it.
 
 ## What it reads
 

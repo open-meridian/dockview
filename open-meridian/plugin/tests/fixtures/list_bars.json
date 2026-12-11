@@ -10,9 +10,9 @@
     "source": {
      "dataset": "truefx:daily"
     },
-    "validFromNs": "1758412800000000000",
-    "validUntilNs": "1758499200000000000",
-    "recordedAtNs": "1758499200000000000"
+    "validFromNs": "1791504000000000000",
+    "validUntilNs": "1791590400000000000",
+    "recordedAtNs": "1791590400000000000"
    },
    "open": {
     "amount": {
@@ -53,9 +53,9 @@
     "source": {
      "dataset": "truefx:daily"
     },
-    "validFromNs": "1758499200000000000",
-    "validUntilNs": "1758585600000000000",
-    "recordedAtNs": "1758585600000000000"
+    "validFromNs": "1791590400000000000",
+    "validUntilNs": "1791676800000000000",
+    "recordedAtNs": "1791676800000000000"
    },
    "open": {
     "amount": {
@@ -96,9 +96,9 @@
     "source": {
      "dataset": "truefx:daily"
     },
-    "validFromNs": "1758585600000000000",
-    "validUntilNs": "1758672000000000000",
-    "recordedAtNs": "1758672000000000000"
+    "validFromNs": "1791676800000000000",
+    "validUntilNs": "1791763200000000000",
+    "recordedAtNs": "1791763200000000000"
    },
    "open": {
     "amount": {
@@ -139,9 +139,9 @@
     "source": {
      "dataset": "truefx:daily"
     },
-    "validFromNs": "1758672000000000000",
-    "validUntilNs": "1758758400000000000",
-    "recordedAtNs": "1758758400000000000"
+    "validFromNs": "1791763200000000000",
+    "validUntilNs": "1791849600000000000",
+    "recordedAtNs": "1791849600000000000"
    },
    "open": {
     "amount": {
@@ -182,9 +182,9 @@
     "source": {
      "dataset": "truefx:daily"
     },
-    "validFromNs": "1758758400000000000",
-    "validUntilNs": "1758844800000000000",
-    "recordedAtNs": "1758844800000000000"
+    "validFromNs": "1791849600000000000",
+    "validUntilNs": "1791936000000000000",
+    "recordedAtNs": "1791936000000000000"
    },
    "open": {
     "amount": {
@@ -225,9 +225,9 @@
     "source": {
      "dataset": "truefx:daily"
     },
-    "validFromNs": "1758844800000000000",
-    "validUntilNs": "1758931200000000000",
-    "recordedAtNs": "1758931200000000000"
+    "validFromNs": "1791936000000000000",
+    "validUntilNs": "1792022400000000000",
+    "recordedAtNs": "1792022400000000000"
    },
    "open": {
     "amount": {
@@ -268,9 +268,9 @@
     "source": {
      "dataset": "truefx:daily"
     },
-    "validFromNs": "1758931200000000000",
-    "validUntilNs": "1759017600000000000",
-    "recordedAtNs": "1759017600000000000"
+    "validFromNs": "1792022400000000000",
+    "validUntilNs": "1792108800000000000",
+    "recordedAtNs": "1792108800000000000"
    },
    "open": {
     "amount": {
@@ -311,9 +311,9 @@
     "source": {
      "dataset": "truefx:daily"
     },
-    "validFromNs": "1759017600000000000",
-    "validUntilNs": "1759104000000000000",
-    "recordedAtNs": "1759104000000000000"
+    "validFromNs": "1792108800000000000",
+    "validUntilNs": "1792195200000000000",
+    "recordedAtNs": "1792195200000000000"
    },
    "open": {
     "amount": {
@@ -354,9 +354,9 @@
     "source": {
      "dataset": "truefx:daily"
     },
-    "validFromNs": "1759104000000000000",
-    "validUntilNs": "1759190400000000000",
-    "recordedAtNs": "1759190400000000000"
+    "validFromNs": "1792195200000000000",
+    "validUntilNs": "1792281600000000000",
+    "recordedAtNs": "1792281600000000000"
    },
    "open": {
     "amount": {
@@ -397,9 +397,9 @@
     "source": {
      "dataset": "truefx:daily"
     },
-    "validFromNs": "1759190400000000000",
-    "validUntilNs": "1759276800000000000",
-    "recordedAtNs": "1759276800000000000"
+    "validFromNs": "1792281600000000000",
+    "validUntilNs": "1792368000000000000",
+    "recordedAtNs": "1792368000000000000"
    },
    "open": {
     "amount": {
@@ -440,9 +440,9 @@
     "source": {
      "dataset": "truefx:daily"
     },
-    "validFromNs": "1759276800000000000",
-    "validUntilNs": "1759363200000000000",
-    "recordedAtNs": "1759363200000000000"
+    "validFromNs": "1792368000000000000",
+    "validUntilNs": "1792454400000000000",
+    "recordedAtNs": "1792454400000000000"
    },
    "open": {
     "amount": {
@@ -483,9 +483,9 @@
     "source": {
      "dataset": "truefx:daily"
     },
-    "validFromNs": "1759363200000000000",
-    "validUntilNs": "1759449600000000000",
-    "recordedAtNs": "1759449600000000000"
+    "validFromNs": "1792454400000000000",
+    "validUntilNs": "1792540800000000000",
+    "recordedAtNs": "1792540800000000000"
    },
    "open": {
     "amount": {
@@ -526,9 +526,9 @@
     "source": {
      "dataset": "truefx:daily"
     },
-    "validFromNs": "1759449600000000000",
-    "validUntilNs": "1759536000000000000",
-    "recordedAtNs": "1759536000000000000"
+    "validFromNs": "1792540800000000000",
+    "validUntilNs": "1792627200000000000",
+    "recordedAtNs": "1792627200000000000"
    },
    "open": {
     "amount": {
@@ -569,9 +569,9 @@
     "source": {
      "dataset": "truefx:daily"
     },
-    "validFromNs": "1759536000000000000",
-    "validUntilNs": "1759622400000000000",
-    "recordedAtNs": "1759622400000000000"
+    "validFromNs": "1792627200000000000",
+    "validUntilNs": "1792713600000000000",
+    "recordedAtNs": "1792713600000000000"
    },
    "open": {
     "amount": {
@@ -612,9 +612,9 @@
     "source": {
      "dataset": "truefx:daily"
     },
-    "validFromNs": "1759622400000000000",
-    "validUntilNs": "1759708800000000000",
-    "recordedAtNs": "1759708800000000000"
+    "validFromNs": "1792713600000000000",
+    "validUntilNs": "1792800000000000000",
+    "recordedAtNs": "1792800000000000000"
    },
    "open": {
     "amount": {
@@ -655,9 +655,9 @@
     "source": {
      "dataset": "truefx:daily"
     },
-    "validFromNs": "1759708800000000000",
-    "validUntilNs": "1759795200000000000",
-    "recordedAtNs": "1759795200000000000"
+    "validFromNs": "1792800000000000000",
+    "validUntilNs": "1792886400000000000",
+    "recordedAtNs": "1792886400000000000"
    },
    "open": {
     "amount": {
@@ -698,9 +698,9 @@
     "source": {
      "dataset": "truefx:daily"
     },
-    "validFromNs": "1759795200000000000",
-    "validUntilNs": "1759881600000000000",
-    "recordedAtNs": "1759881600000000000"
+    "validFromNs": "1792886400000000000",
+    "validUntilNs": "1792972800000000000",
+    "recordedAtNs": "1792972800000000000"
    },
    "open": {
     "amount": {
@@ -741,9 +741,9 @@
     "source": {
      "dataset": "truefx:daily"
     },
-    "validFromNs": "1759881600000000000",
-    "validUntilNs": "1759968000000000000",
-    "recordedAtNs": "1759968000000000000"
+    "validFromNs": "1792972800000000000",
+    "validUntilNs": "1793059200000000000",
+    "recordedAtNs": "1793059200000000000"
    },
    "open": {
     "amount": {
@@ -784,9 +784,9 @@
     "source": {
      "dataset": "truefx:daily"
     },
-    "validFromNs": "1759968000000000000",
-    "validUntilNs": "1760054400000000000",
-    "recordedAtNs": "1760054400000000000"
+    "validFromNs": "1793059200000000000",
+    "validUntilNs": "1793145600000000000",
+    "recordedAtNs": "1793145600000000000"
    },
    "open": {
     "amount": {
@@ -827,9 +827,9 @@
     "source": {
      "dataset": "truefx:daily"
     },
-    "validFromNs": "1760054400000000000",
-    "validUntilNs": "1760140800000000000",
-    "recordedAtNs": "1760140800000000000"
+    "validFromNs": "1793145600000000000",
+    "validUntilNs": "1793232000000000000",
+    "recordedAtNs": "1793232000000000000"
    },
    "open": {
     "amount": {
@@ -870,9 +870,9 @@
     "source": {
      "dataset": "truefx:daily"
     },
-    "validFromNs": "1760140800000000000",
-    "validUntilNs": "1760227200000000000",
-    "recordedAtNs": "1760227200000000000"
+    "validFromNs": "1793232000000000000",
+    "validUntilNs": "1793318400000000000",
+    "recordedAtNs": "1793318400000000000"
    },
    "open": {
     "amount": {
@@ -913,9 +913,9 @@
     "source": {
      "dataset": "truefx:daily"
     },
-    "validFromNs": "1760227200000000000",
-    "validUntilNs": "1760313600000000000",
-    "recordedAtNs": "1760313600000000000"
+    "validFromNs": "1793318400000000000",
+    "validUntilNs": "1793404800000000000",
+    "recordedAtNs": "1793404800000000000"
    },
    "open": {
     "amount": {
@@ -956,9 +956,9 @@
     "source": {
      "dataset": "truefx:daily"
     },
-    "validFromNs": "1760313600000000000",
-    "validUntilNs": "1760400000000000000",
-    "recordedAtNs": "1760400000000000000"
+    "validFromNs": "1793404800000000000",
+    "validUntilNs": "1793491200000000000",
+    "recordedAtNs": "1793491200000000000"
    },
    "open": {
     "amount": {
@@ -999,9 +999,9 @@
     "source": {
      "dataset": "truefx:daily"
     },
-    "validFromNs": "1760400000000000000",
-    "validUntilNs": "1760486400000000000",
-    "recordedAtNs": "1760486400000000000"
+    "validFromNs": "1793491200000000000",
+    "validUntilNs": "1793577600000000000",
+    "recordedAtNs": "1793577600000000000"
    },
    "open": {
     "amount": {
@@ -1042,9 +1042,9 @@
     "source": {
      "dataset": "truefx:daily"
     },
-    "validFromNs": "1760486400000000000",
-    "validUntilNs": "1760572800000000000",
-    "recordedAtNs": "1760572800000000000"
+    "validFromNs": "1793577600000000000",
+    "validUntilNs": "1793664000000000000",
+    "recordedAtNs": "1793664000000000000"
    },
    "open": {
     "amount": {
@@ -1085,9 +1085,9 @@
     "source": {
      "dataset": "truefx:daily"
     },
-    "validFromNs": "1760572800000000000",
-    "validUntilNs": "1760659200000000000",
-    "recordedAtNs": "1760659200000000000"
+    "validFromNs": "1793664000000000000",
+    "validUntilNs": "1793750400000000000",
+    "recordedAtNs": "1793750400000000000"
    },
    "open": {
     "amount": {
@@ -1128,9 +1128,9 @@
     "source": {
      "dataset": "truefx:daily"
     },
-    "validFromNs": "1760659200000000000",
-    "validUntilNs": "1760745600000000000",
-    "recordedAtNs": "1760745600000000000"
+    "validFromNs": "1793750400000000000",
+    "validUntilNs": "1793836800000000000",
+    "recordedAtNs": "1793836800000000000"
    },
    "open": {
     "amount": {
@@ -1171,9 +1171,9 @@
     "source": {
      "dataset": "truefx:daily"
     },
-    "validFromNs": "1760745600000000000",
-    "validUntilNs": "1760832000000000000",
-    "recordedAtNs": "1760832000000000000"
+    "validFromNs": "1793836800000000000",
+    "validUntilNs": "1793923200000000000",
+    "recordedAtNs": "1793923200000000000"
    },
    "open": {
     "amount": {
@@ -1214,9 +1214,9 @@
     "source": {
      "dataset": "truefx:daily"
     },
-    "validFromNs": "1760832000000000000",
-    "validUntilNs": "1760918400000000000",
-    "recordedAtNs": "1760918400000000000"
+    "validFromNs": "1793923200000000000",
+    "validUntilNs": "1794009600000000000",
+    "recordedAtNs": "1794009600000000000"
    },
    "open": {
     "amount": {
@@ -1257,9 +1257,9 @@
     "source": {
      "dataset": "truefx:daily"
     },
-    "validFromNs": "1760918400000000000",
-    "validUntilNs": "1761004800000000000",
-    "recordedAtNs": "1761004800000000000"
+    "validFromNs": "1794009600000000000",
+    "validUntilNs": "1794096000000000000",
+    "recordedAtNs": "1794096000000000000"
    },
    "open": {
     "amount": {
@@ -1300,9 +1300,9 @@
     "source": {
      "dataset": "truefx:daily"
     },
-    "validFromNs": "1761004800000000000",
-    "validUntilNs": "1761091200000000000",
-    "recordedAtNs": "1761091200000000000"
+    "validFromNs": "1794096000000000000",
+    "validUntilNs": "1794182400000000000",
+    "recordedAtNs": "1794182400000000000"
    },
    "open": {
     "amount": {
@@ -1343,9 +1343,9 @@
     "source": {
      "dataset": "truefx:daily"
     },
-    "validFromNs": "1761091200000000000",
-    "validUntilNs": "1761177600000000000",
-    "recordedAtNs": "1761177600000000000"
+    "validFromNs": "1794182400000000000",
+    "validUntilNs": "1794268800000000000",
+    "recordedAtNs": "1794268800000000000"
    },
    "open": {
     "amount": {
@@ -1386,9 +1386,9 @@
     "source": {
      "dataset": "truefx:daily"
     },
-    "validFromNs": "1761177600000000000",
-    "validUntilNs": "1761264000000000000",
-    "recordedAtNs": "1761264000000000000"
+    "validFromNs": "1794268800000000000",
+    "validUntilNs": "1794355200000000000",
+    "recordedAtNs": "1794355200000000000"
    },
    "open": {
     "amount": {
@@ -1429,9 +1429,9 @@
     "source": {
      "dataset": "truefx:daily"
     },
-    "validFromNs": "1761264000000000000",
-    "validUntilNs": "1761350400000000000",
-    "recordedAtNs": "1761350400000000000"
+    "validFromNs": "1794355200000000000",
+    "validUntilNs": "1794441600000000000",
+    "recordedAtNs": "1794441600000000000"
    },
    "open": {
     "amount": {
@@ -1472,9 +1472,9 @@
     "source": {
      "dataset": "truefx:daily"
     },
-    "validFromNs": "1761350400000000000",
-    "validUntilNs": "1761436800000000000",
-    "recordedAtNs": "1761436800000000000"
+    "validFromNs": "1794441600000000000",
+    "validUntilNs": "1794528000000000000",
+    "recordedAtNs": "1794528000000000000"
    },
    "open": {
     "amount": {
@@ -1515,9 +1515,9 @@
     "source": {
      "dataset": "truefx:daily"
     },
-    "validFromNs": "1761436800000000000",
-    "validUntilNs": "1761523200000000000",
-    "recordedAtNs": "1761523200000000000"
+    "validFromNs": "1794528000000000000",
+    "validUntilNs": "1794614400000000000",
+    "recordedAtNs": "1794614400000000000"
    },
    "open": {
     "amount": {
@@ -1558,9 +1558,9 @@
     "source": {
      "dataset": "truefx:daily"
     },
-    "validFromNs": "1761523200000000000",
-    "validUntilNs": "1761609600000000000",
-    "recordedAtNs": "1761609600000000000"
+    "validFromNs": "1794614400000000000",
+    "validUntilNs": "1794700800000000000",
+    "recordedAtNs": "1794700800000000000"
    },
    "open": {
     "amount": {
@@ -1601,9 +1601,9 @@
     "source": {
      "dataset": "truefx:daily"
     },
-    "validFromNs": "1761609600000000000",
-    "validUntilNs": "1761696000000000000",
-    "recordedAtNs": "1761696000000000000"
+    "validFromNs": "1794700800000000000",
+    "validUntilNs": "1794787200000000000",
+    "recordedAtNs": "1794787200000000000"
    },
    "open": {
     "amount": {
@@ -1644,9 +1644,9 @@
     "source": {
      "dataset": "truefx:daily"
     },
-    "validFromNs": "1761696000000000000",
-    "validUntilNs": "1761782400000000000",
-    "recordedAtNs": "1761782400000000000"
+    "validFromNs": "1794787200000000000",
+    "validUntilNs": "1794873600000000000",
+    "recordedAtNs": "1794873600000000000"
    },
    "open": {
     "amount": {
@@ -1687,9 +1687,9 @@
     "source": {
      "dataset": "truefx:daily"
     },
-    "validFromNs": "1761782400000000000",
-    "validUntilNs": "1761868800000000000",
-    "recordedAtNs": "1761868800000000000"
+    "validFromNs": "1794873600000000000",
+    "validUntilNs": "1794960000000000000",
+    "recordedAtNs": "1794960000000000000"
    },
    "open": {
     "amount": {
@@ -1730,9 +1730,9 @@
     "source": {
      "dataset": "truefx:daily"
     },
-    "validFromNs": "1761868800000000000",
-    "validUntilNs": "1761955200000000000",
-    "recordedAtNs": "1761955200000000000"
+    "validFromNs": "1794960000000000000",
+    "validUntilNs": "1795046400000000000",
+    "recordedAtNs": "1795046400000000000"
    },
    "open": {
     "amount": {
@@ -1773,9 +1773,9 @@
     "source": {
      "dataset": "truefx:daily"
     },
-    "validFromNs": "1761955200000000000",
-    "validUntilNs": "1762041600000000000",
-    "recordedAtNs": "1762041600000000000"
+    "validFromNs": "1795046400000000000",
+    "validUntilNs": "1795132800000000000",
+    "recordedAtNs": "1795132800000000000"
    },
    "open": {
     "amount": {
@@ -1816,9 +1816,9 @@
     "source": {
      "dataset": "truefx:daily"
     },
-    "validFromNs": "1762041600000000000",
-    "validUntilNs": "1762128000000000000",
-    "recordedAtNs": "1762128000000000000"
+    "validFromNs": "1795132800000000000",
+    "validUntilNs": "1795219200000000000",
+    "recordedAtNs": "1795219200000000000"
    },
    "open": {
     "amount": {
@@ -1859,9 +1859,9 @@
     "source": {
      "dataset": "truefx:daily"
     },
-    "validFromNs": "1762128000000000000",
-    "validUntilNs": "1762214400000000000",
-    "recordedAtNs": "1762214400000000000"
+    "validFromNs": "1795219200000000000",
+    "validUntilNs": "1795305600000000000",
+    "recordedAtNs": "1795305600000000000"
    },
    "open": {
     "amount": {
@@ -1902,9 +1902,9 @@
     "source": {
      "dataset": "truefx:daily"
     },
-    "validFromNs": "1762214400000000000",
-    "validUntilNs": "1762300800000000000",
-    "recordedAtNs": "1762300800000000000"
+    "validFromNs": "1795305600000000000",
+    "validUntilNs": "1795392000000000000",
+    "recordedAtNs": "1795392000000000000"
    },
    "open": {
     "amount": {
@@ -1945,9 +1945,9 @@
     "source": {
      "dataset": "truefx:daily"
     },
-    "validFromNs": "1762300800000000000",
-    "validUntilNs": "1762387200000000000",
-    "recordedAtNs": "1762387200000000000"
+    "validFromNs": "1795392000000000000",
+    "validUntilNs": "1795478400000000000",
+    "recordedAtNs": "1795478400000000000"
    },
    "open": {
     "amount": {
@@ -1988,9 +1988,9 @@
     "source": {
      "dataset": "truefx:daily"
     },
-    "validFromNs": "1762387200000000000",
-    "validUntilNs": "1762473600000000000",
-    "recordedAtNs": "1762473600000000000"
+    "validFromNs": "1795478400000000000",
+    "validUntilNs": "1795564800000000000",
+    "recordedAtNs": "1795564800000000000"
    },
    "open": {
     "amount": {
@@ -2031,9 +2031,9 @@
     "source": {
      "dataset": "truefx:daily"
     },
-    "validFromNs": "1762473600000000000",
-    "validUntilNs": "1762560000000000000",
-    "recordedAtNs": "1762560000000000000"
+    "validFromNs": "1795564800000000000",
+    "validUntilNs": "1795651200000000000",
+    "recordedAtNs": "1795651200000000000"
    },
    "open": {
     "amount": {
@@ -2074,9 +2074,9 @@
     "source": {
      "dataset": "truefx:daily"
     },
-    "validFromNs": "1762560000000000000",
-    "validUntilNs": "1762646400000000000",
-    "recordedAtNs": "1762646400000000000"
+    "validFromNs": "1795651200000000000",
+    "validUntilNs": "1795737600000000000",
+    "recordedAtNs": "1795737600000000000"
    },
    "open": {
     "amount": {
@@ -2117,9 +2117,9 @@
     "source": {
      "dataset": "truefx:daily"
     },
-    "validFromNs": "1762646400000000000",
-    "validUntilNs": "1762732800000000000",
-    "recordedAtNs": "1762732800000000000"
+    "validFromNs": "1795737600000000000",
+    "validUntilNs": "1795824000000000000",
+    "recordedAtNs": "1795824000000000000"
    },
    "open": {
     "amount": {
@@ -2160,9 +2160,9 @@
     "source": {
      "dataset": "truefx:daily"
     },
-    "validFromNs": "1762732800000000000",
-    "validUntilNs": "1762819200000000000",
-    "recordedAtNs": "1762819200000000000"
+    "validFromNs": "1795824000000000000",
+    "validUntilNs": "1795910400000000000",
+    "recordedAtNs": "1795910400000000000"
    },
    "open": {
     "amount": {
@@ -2203,9 +2203,9 @@
     "source": {
      "dataset": "truefx:daily"
     },
-    "validFromNs": "1762819200000000000",
-    "validUntilNs": "1762905600000000000",
-    "recordedAtNs": "1762905600000000000"
+    "validFromNs": "1795910400000000000",
+    "validUntilNs": "1795996800000000000",
+    "recordedAtNs": "1795996800000000000"
    },
    "open": {
     "amount": {
@@ -2246,9 +2246,9 @@
     "source": {
      "dataset": "truefx:daily"
     },
-    "validFromNs": "1762905600000000000",
-    "validUntilNs": "1762992000000000000",
-    "recordedAtNs": "1762992000000000000"
+    "validFromNs": "1795996800000000000",
+    "validUntilNs": "1796083200000000000",
+    "recordedAtNs": "1796083200000000000"
    },
    "open": {
     "amount": {
@@ -2289,9 +2289,9 @@
     "source": {
      "dataset": "truefx:daily"
     },
-    "validFromNs": "1762992000000000000",
-    "validUntilNs": "1763078400000000000",
-    "recordedAtNs": "1763078400000000000"
+    "validFromNs": "1796083200000000000",
+    "validUntilNs": "1796169600000000000",
+    "recordedAtNs": "1796169600000000000"
    },
    "open": {
     "amount": {
@@ -2332,9 +2332,9 @@
     "source": {
      "dataset": "truefx:daily"
     },
-    "validFromNs": "1763078400000000000",
-    "validUntilNs": "1763164800000000000",
-    "recordedAtNs": "1763164800000000000"
+    "validFromNs": "1796169600000000000",
+    "validUntilNs": "1796256000000000000",
+    "recordedAtNs": "1796256000000000000"
    },
    "open": {
     "amount": {
@@ -2375,9 +2375,9 @@
     "source": {
      "dataset": "truefx:daily"
     },
-    "validFromNs": "1763164800000000000",
-    "validUntilNs": "1763251200000000000",
-    "recordedAtNs": "1763251200000000000"
+    "validFromNs": "1796256000000000000",
+    "validUntilNs": "1796342400000000000",
+    "recordedAtNs": "1796342400000000000"
    },
    "open": {
     "amount": {
@@ -2418,9 +2418,9 @@
     "source": {
      "dataset": "truefx:daily"
     },
-    "validFromNs": "1763251200000000000",
-    "validUntilNs": "1763337600000000000",
-    "recordedAtNs": "1763337600000000000"
+    "validFromNs": "1796342400000000000",
+    "validUntilNs": "1796428800000000000",
+    "recordedAtNs": "1796428800000000000"
    },
    "open": {
     "amount": {
@@ -2461,9 +2461,9 @@
     "source": {
      "dataset": "truefx:daily"
     },
-    "validFromNs": "1763337600000000000",
-    "validUntilNs": "1763424000000000000",
-    "recordedAtNs": "1763424000000000000"
+    "validFromNs": "1796428800000000000",
+    "validUntilNs": "1796515200000000000",
+    "recordedAtNs": "1796515200000000000"
    },
    "open": {
     "amount": {
@@ -2504,9 +2504,9 @@
     "source": {
      "dataset": "truefx:daily"
     },
-    "validFromNs": "1763424000000000000",
-    "validUntilNs": "1763510400000000000",
-    "recordedAtNs": "1763510400000000000"
+    "validFromNs": "1796515200000000000",
+    "validUntilNs": "1796601600000000000",
+    "recordedAtNs": "1796601600000000000"
    },
    "open": {
     "amount": {
@@ -2547,9 +2547,9 @@
     "source": {
      "dataset": "truefx:daily"
     },
-    "validFromNs": "1763510400000000000",
-    "validUntilNs": "1763596800000000000",
-    "recordedAtNs": "1763596800000000000"
+    "validFromNs": "1796601600000000000",
+    "validUntilNs": "1796688000000000000",
+    "recordedAtNs": "1796688000000000000"
    },
    "open": {
     "amount": {

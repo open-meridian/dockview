@@ -20,6 +20,7 @@ each change is shown as it is recorded. The chart's bars and the blotter are
 read again every 30 and 10 seconds.
 
 Clicking a row of the blotter or the positions charts its instrument, as
-clicking it in the watchlist does; the picker and the watchlist follow.
+clicking it in the watchlist does; the picker and the watchlist follow. Each
+row names its instrument as it is charted (EUR/USD), its ID on hover.
 
 The desk works at widths from 375 px with no sideways scroll.
