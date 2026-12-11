@@ -17,6 +17,9 @@ both. Then:
    plugin-truefx's daily bars, the last with its time: a day of its sample
    history, in October 2026 (the chart's window is its last 500 bars of a
    length, so a day that old is drawn);
+   the desk's area alone is then kept as a screenshot, Positions in front
+   of the blotter: neither the dashboard's header, which names the person
+   signed in, nor an account is in it (`area_shot`);
 4. the blotter names pat's account alone and shows its empty state: CI
    places no order (the populated blotter is the browser job's, on its demo
    data, and the dev deployment's);
@@ -369,6 +372,16 @@ def pick(frame: Frame, asked: str) -> None:
     until(f"the picker finding {asked} in the master", FIRST_RATES, looked, every=10)
 
 
+def area_shot(page: Page, frame: Frame, name: str) -> None:
+    """The desk's area alone, as a screenshot, Positions in front of the
+    blotter: neither the dashboard's header, which names the person signed
+    in, nor the blotter's accounts are in it."""
+    show(frame, "positions")
+    page.wait_for_timeout(1000)
+    page.locator("iframe[data-plugin-frame]").screenshot(path=str(SHOTS / f"{name}.png"))
+    say(f"the desk's area kept as shots/{name}.png")
+
+
 def accounts_shown(frame: Frame) -> str:
     show(frame, "blotter")
     held = frame.locator("[data-panel=blotter] [data-accounts]")
@@ -431,6 +444,7 @@ def checks(browser, page: Page) -> None:
         raise SystemExit(f"e2e: the chart's last bar is not a day of {BARS_DATASET}'s sample history "
                          f"({SAMPLE_MONTH}): at {at!r}, {said!r}")
     page.screenshot(path=str(SHOTS / "desk-chart.png"))
+    area_shot(page, frame, "desk-area")
     say(f"the chart: bars of EUR/USD, the last at {at}: {said}")
     pick(frame, "EUR/GBP")
     frame.locator("[data-chart='EUR/GBP']").wait_for(timeout=30_000)
