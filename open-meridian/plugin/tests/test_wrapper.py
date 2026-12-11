@@ -50,7 +50,7 @@ def test_two_people_each_see_only_their_own_accounts_rows() -> None:
         assert rows and {r["account"] for r in rows} == {mine}
         assert theirs not in json.dumps(rows)
         held = body(person.get("/api/positions", "read"))["rows"]
-        assert [h["account"] for h in held] == [mine]
+        assert held and {h["account"] for h in held} == {mine}
     assert body(pat.get("/api/me", "read"))["accounts"] == ["ACC-A"]
     assert body(sam.get("/api/me", "read"))["accounts"] == ["ACC-B"]
 
@@ -71,7 +71,9 @@ def test_a_person_with_no_account_sees_no_row() -> None:
 def test_the_blotter_is_newest_first_with_each_rows_state_and_last_change() -> None:
     pat, _ = client(read={"ACC-A"})
     rows = body(pat.get("/api/blotter", "read"))["rows"]
-    assert [r["id"] for r in rows] == ["PLC-A2", "ORD-A2", "EXE-A1", "PLC-A1", "ORD-A1"]
+    assert [r["id"] for r in rows] == [
+        "PLC-A2", "ORD-A2", "EXE-A1", "PLC-A1", "ORD-A1", "EXE-A4", "PLC-A4", "ORD-A4", "EXE-A3", "PLC-A3", "ORD-A3",
+    ]
     first = rows[0]
     assert first["kind"] == "placement" and first["state"] == "working"
     assert first["last_change"] == "book-0 #7" and first["at"] == "2025-11-20T15:31:00Z"
@@ -88,7 +90,9 @@ def test_changed_since_reads_hand_the_watermark_back_and_cut_the_same_way() -> N
     halfway = token_of(ops.Watermark(partitions=[ops.PartitionSequence(partition="book-0", sequence=5)]))
     later = body(pat.get("/api/blotter", "read", since=halfway))
     assert later["changed_only"] is True
-    assert [r["id"] for r in later["rows"]] == ["PLC-A2", "ORD-A2"]
+    assert [r["id"] for r in later["rows"]] == [
+        "PLC-A2", "ORD-A2", "EXE-A4", "PLC-A4", "ORD-A4", "EXE-A3", "PLC-A3", "ORD-A3",
+    ]
     assert sidecar.asked[-1].since.partitions[0].sequence == 5
     assert pat.get("/api/blotter", "read", since="not-a-token!").status == 400
 
@@ -106,7 +110,7 @@ def test_the_latest_price_and_the_bars_with_their_times() -> None:
     assert latest["price"] == "1.1534" and latest["at"] == "2025-11-20T16:00:00Z"
     assert latest["dataset"] == "truefx:daily"
     bars = body(pat.get("/api/bars", "read", base="INS-EUR", quote="INS-USD", interval="1d"))["bars"]
-    assert len(bars) == 30 and bars[0]["time"] < bars[-1]["time"]
+    assert len(bars) == 60 and bars[0]["time"] < bars[-1]["time"]
     assert {"open", "high", "low", "close"} <= set(bars[0])
     held = body(pat.get("/api/intervals", "read", base="INS-EUR", quote="INS-USD"))["intervals"]
     assert held == ["1d"]
@@ -308,7 +312,7 @@ def test_each_read_tool_answers_what_its_panel_shows() -> None:
         assert lengths == body(pat.get("/api/intervals", level, **pair))
         bars = pat.call_tool("read_bars", {**pair, "interval": "1d"}, level=level).data
         drawn = body(pat.get("/api/bars", level, interval="1d", **pair))["bars"]
-        assert bars["interval"] == "1d" and len(bars["bars"]) == len(drawn) == 30
+        assert bars["interval"] == "1d" and len(bars["bars"]) == len(drawn) == 60
         for exact, chart in zip(bars["bars"], drawn, strict=True):
             assert exact["time"] == chart["time"] and exact["dataset"] == chart["dataset"]
             # The chart takes numbers; the tool answers the lake's text, exact.
@@ -323,7 +327,7 @@ def test_the_blotter_and_positions_tools_are_cut_to_the_callers_accounts() -> No
         rows = person.call_tool("read_blotter").data["rows"]
         assert rows and {r["account"] for r in rows} == {mine}
         held = person.call_tool("read_positions").data["rows"]
-        assert [h["account"] for h in held] == [mine]
+        assert held and {h["account"] for h in held} == {mine}
         assert theirs not in json.dumps(rows) + json.dumps(held)
     nobody, _ = client(read=())
     assert nobody.call_tool("read_blotter").data["rows"] == []
@@ -337,7 +341,9 @@ def test_the_blotter_tool_reads_changed_since_and_refuses_a_token_it_never_hande
     halfway = token_of(ops.Watermark(partitions=[ops.PartitionSequence(partition="book-0", sequence=5)]))
     later = pat.call_tool("read_blotter", {"since": halfway}).data
     assert later["changed_only"] is True
-    assert [r["id"] for r in later["rows"]] == ["PLC-A2", "ORD-A2"]
+    assert [r["id"] for r in later["rows"]] == [
+        "PLC-A2", "ORD-A2", "EXE-A4", "PLC-A4", "ORD-A4", "EXE-A3", "PLC-A3", "ORD-A3",
+    ]
     assert sidecar.asked[-1].since.partitions[0].sequence == 5
     refused = pat.call_tool("read_blotter", {"since": "not-a-token!"})
     assert refused.status == 422 and refused.json["fields"][0]["path"] == "since"
@@ -461,13 +467,14 @@ def test_the_live_channel_is_worked_out_from_views_and_reads_nothing_again() -> 
 def test_the_live_channels_positions_are_cut_to_the_persons_accounts() -> None:
     pat, sidecar = client(read={"ACC-A"})
     rows = live(pat, "")
-    assert list(rows) == ["position:ACC-A:INS-EUR"]
+    mine = ["position:ACC-A:INS-EUR", "position:ACC-A:INS-GBP", "position:ACC-A:INS-USD"]
+    assert list(rows) == mine
     assert rows["position:ACC-A:INS-EUR"]["f"]["quantity"] == "100000"
     assert "ACC-B" not in json.dumps(rows)
     sidecar.position("ACC-A", "INS-USD", "250")
     sidecar.position("ACC-B", "INS-USD", "999")
     rows = live(pat, "")
-    assert sorted(rows) == ["position:ACC-A:INS-EUR", "position:ACC-A:INS-USD"]
+    assert sorted(rows) == mine
     assert rows["position:ACC-A:INS-USD"]["f"]["quantity"] == "250"
 
 

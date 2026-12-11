@@ -19,4 +19,7 @@ The watchlist's prices, the chart's latest price and the positions are live:
 each change is shown as it is recorded. The chart's bars and the blotter are
 read again every 30 and 10 seconds.
 
+Clicking a row of the blotter or the positions charts its instrument, as
+clicking it in the watchlist does; the picker and the watchlist follow.
+
 The desk works at widths from 375 px with no sideways scroll.

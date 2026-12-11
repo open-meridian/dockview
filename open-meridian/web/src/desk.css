@@ -193,6 +193,14 @@ table.grid tr.active {
   background: var(--accent-wash);
 }
 
+table.grid tr.pickable {
+  cursor: pointer;
+}
+
+table.grid tr.pickable:hover {
+  background: var(--accent-wash);
+}
+
 td.buy {
   color: var(--buy);
 }

@@ -10,6 +10,1296 @@
     "source": {
      "dataset": "truefx:daily"
     },
+    "validFromNs": "1758412800000000000",
+    "validUntilNs": "1758499200000000000",
+    "recordedAtNs": "1758499200000000000"
+   },
+   "open": {
+    "amount": {
+     "low": "11650",
+     "scale": 4
+    },
+    "instrumentId": "INS-USD"
+   },
+   "high": {
+    "amount": {
+     "low": "11661",
+     "scale": 4
+    },
+    "instrumentId": "INS-USD"
+   },
+   "low": {
+    "amount": {
+     "low": "11624",
+     "scale": 4
+    },
+    "instrumentId": "INS-USD"
+   },
+   "close": {
+    "amount": {
+     "low": "11636",
+     "scale": 4
+    },
+    "instrumentId": "INS-USD"
+   }
+  },
+  {
+   "meta": {
+    "subjects": [
+     {
+      "entityId": "INS-EUR"
+     }
+    ],
+    "source": {
+     "dataset": "truefx:daily"
+    },
+    "validFromNs": "1758499200000000000",
+    "validUntilNs": "1758585600000000000",
+    "recordedAtNs": "1758585600000000000"
+   },
+   "open": {
+    "amount": {
+     "low": "11636",
+     "scale": 4
+    },
+    "instrumentId": "INS-USD"
+   },
+   "high": {
+    "amount": {
+     "low": "11647",
+     "scale": 4
+    },
+    "instrumentId": "INS-USD"
+   },
+   "low": {
+    "amount": {
+     "low": "11631",
+     "scale": 4
+    },
+    "instrumentId": "INS-USD"
+   },
+   "close": {
+    "amount": {
+     "low": "11639",
+     "scale": 4
+    },
+    "instrumentId": "INS-USD"
+   }
+  },
+  {
+   "meta": {
+    "subjects": [
+     {
+      "entityId": "INS-EUR"
+     }
+    ],
+    "source": {
+     "dataset": "truefx:daily"
+    },
+    "validFromNs": "1758585600000000000",
+    "validUntilNs": "1758672000000000000",
+    "recordedAtNs": "1758672000000000000"
+   },
+   "open": {
+    "amount": {
+     "low": "11639",
+     "scale": 4
+    },
+    "instrumentId": "INS-USD"
+   },
+   "high": {
+    "amount": {
+     "low": "11650",
+     "scale": 4
+    },
+    "instrumentId": "INS-USD"
+   },
+   "low": {
+    "amount": {
+     "low": "11619",
+     "scale": 4
+    },
+    "instrumentId": "INS-USD"
+   },
+   "close": {
+    "amount": {
+     "low": "11625",
+     "scale": 4
+    },
+    "instrumentId": "INS-USD"
+   }
+  },
+  {
+   "meta": {
+    "subjects": [
+     {
+      "entityId": "INS-EUR"
+     }
+    ],
+    "source": {
+     "dataset": "truefx:daily"
+    },
+    "validFromNs": "1758672000000000000",
+    "validUntilNs": "1758758400000000000",
+    "recordedAtNs": "1758758400000000000"
+   },
+   "open": {
+    "amount": {
+     "low": "11625",
+     "scale": 4
+    },
+    "instrumentId": "INS-USD"
+   },
+   "high": {
+    "amount": {
+     "low": "11634",
+     "scale": 4
+    },
+    "instrumentId": "INS-USD"
+   },
+   "low": {
+    "amount": {
+     "low": "11595",
+     "scale": 4
+    },
+    "instrumentId": "INS-USD"
+   },
+   "close": {
+    "amount": {
+     "low": "11610",
+     "scale": 4
+    },
+    "instrumentId": "INS-USD"
+   }
+  },
+  {
+   "meta": {
+    "subjects": [
+     {
+      "entityId": "INS-EUR"
+     }
+    ],
+    "source": {
+     "dataset": "truefx:daily"
+    },
+    "validFromNs": "1758758400000000000",
+    "validUntilNs": "1758844800000000000",
+    "recordedAtNs": "1758844800000000000"
+   },
+   "open": {
+    "amount": {
+     "low": "11610",
+     "scale": 4
+    },
+    "instrumentId": "INS-USD"
+   },
+   "high": {
+    "amount": {
+     "low": "11620",
+     "scale": 4
+    },
+    "instrumentId": "INS-USD"
+   },
+   "low": {
+    "amount": {
+     "low": "11563",
+     "scale": 4
+    },
+    "instrumentId": "INS-USD"
+   },
+   "close": {
+    "amount": {
+     "low": "11581",
+     "scale": 4
+    },
+    "instrumentId": "INS-USD"
+   }
+  },
+  {
+   "meta": {
+    "subjects": [
+     {
+      "entityId": "INS-EUR"
+     }
+    ],
+    "source": {
+     "dataset": "truefx:daily"
+    },
+    "validFromNs": "1758844800000000000",
+    "validUntilNs": "1758931200000000000",
+    "recordedAtNs": "1758931200000000000"
+   },
+   "open": {
+    "amount": {
+     "low": "11581",
+     "scale": 4
+    },
+    "instrumentId": "INS-USD"
+   },
+   "high": {
+    "amount": {
+     "low": "11594",
+     "scale": 4
+    },
+    "instrumentId": "INS-USD"
+   },
+   "low": {
+    "amount": {
+     "low": "11563",
+     "scale": 4
+    },
+    "instrumentId": "INS-USD"
+   },
+   "close": {
+    "amount": {
+     "low": "11569",
+     "scale": 4
+    },
+    "instrumentId": "INS-USD"
+   }
+  },
+  {
+   "meta": {
+    "subjects": [
+     {
+      "entityId": "INS-EUR"
+     }
+    ],
+    "source": {
+     "dataset": "truefx:daily"
+    },
+    "validFromNs": "1758931200000000000",
+    "validUntilNs": "1759017600000000000",
+    "recordedAtNs": "1759017600000000000"
+   },
+   "open": {
+    "amount": {
+     "low": "11569",
+     "scale": 4
+    },
+    "instrumentId": "INS-USD"
+   },
+   "high": {
+    "amount": {
+     "low": "11595",
+     "scale": 4
+    },
+    "instrumentId": "INS-USD"
+   },
+   "low": {
+    "amount": {
+     "low": "11548",
+     "scale": 4
+    },
+    "instrumentId": "INS-USD"
+   },
+   "close": {
+    "amount": {
+     "low": "11586",
+     "scale": 4
+    },
+    "instrumentId": "INS-USD"
+   }
+  },
+  {
+   "meta": {
+    "subjects": [
+     {
+      "entityId": "INS-EUR"
+     }
+    ],
+    "source": {
+     "dataset": "truefx:daily"
+    },
+    "validFromNs": "1759017600000000000",
+    "validUntilNs": "1759104000000000000",
+    "recordedAtNs": "1759104000000000000"
+   },
+   "open": {
+    "amount": {
+     "low": "11586",
+     "scale": 4
+    },
+    "instrumentId": "INS-USD"
+   },
+   "high": {
+    "amount": {
+     "low": "11591",
+     "scale": 4
+    },
+    "instrumentId": "INS-USD"
+   },
+   "low": {
+    "amount": {
+     "low": "11567",
+     "scale": 4
+    },
+    "instrumentId": "INS-USD"
+   },
+   "close": {
+    "amount": {
+     "low": "11587",
+     "scale": 4
+    },
+    "instrumentId": "INS-USD"
+   }
+  },
+  {
+   "meta": {
+    "subjects": [
+     {
+      "entityId": "INS-EUR"
+     }
+    ],
+    "source": {
+     "dataset": "truefx:daily"
+    },
+    "validFromNs": "1759104000000000000",
+    "validUntilNs": "1759190400000000000",
+    "recordedAtNs": "1759190400000000000"
+   },
+   "open": {
+    "amount": {
+     "low": "11587",
+     "scale": 4
+    },
+    "instrumentId": "INS-USD"
+   },
+   "high": {
+    "amount": {
+     "low": "11629",
+     "scale": 4
+    },
+    "instrumentId": "INS-USD"
+   },
+   "low": {
+    "amount": {
+     "low": "11580",
+     "scale": 4
+    },
+    "instrumentId": "INS-USD"
+   },
+   "close": {
+    "amount": {
+     "low": "11601",
+     "scale": 4
+    },
+    "instrumentId": "INS-USD"
+   }
+  },
+  {
+   "meta": {
+    "subjects": [
+     {
+      "entityId": "INS-EUR"
+     }
+    ],
+    "source": {
+     "dataset": "truefx:daily"
+    },
+    "validFromNs": "1759190400000000000",
+    "validUntilNs": "1759276800000000000",
+    "recordedAtNs": "1759276800000000000"
+   },
+   "open": {
+    "amount": {
+     "low": "11601",
+     "scale": 4
+    },
+    "instrumentId": "INS-USD"
+   },
+   "high": {
+    "amount": {
+     "low": "11606",
+     "scale": 4
+    },
+    "instrumentId": "INS-USD"
+   },
+   "low": {
+    "amount": {
+     "low": "11584",
+     "scale": 4
+    },
+    "instrumentId": "INS-USD"
+   },
+   "close": {
+    "amount": {
+     "low": "11597",
+     "scale": 4
+    },
+    "instrumentId": "INS-USD"
+   }
+  },
+  {
+   "meta": {
+    "subjects": [
+     {
+      "entityId": "INS-EUR"
+     }
+    ],
+    "source": {
+     "dataset": "truefx:daily"
+    },
+    "validFromNs": "1759276800000000000",
+    "validUntilNs": "1759363200000000000",
+    "recordedAtNs": "1759363200000000000"
+   },
+   "open": {
+    "amount": {
+     "low": "11597",
+     "scale": 4
+    },
+    "instrumentId": "INS-USD"
+   },
+   "high": {
+    "amount": {
+     "low": "11606",
+     "scale": 4
+    },
+    "instrumentId": "INS-USD"
+   },
+   "low": {
+    "amount": {
+     "low": "11592",
+     "scale": 4
+    },
+    "instrumentId": "INS-USD"
+   },
+   "close": {
+    "amount": {
+     "low": "11596",
+     "scale": 4
+    },
+    "instrumentId": "INS-USD"
+   }
+  },
+  {
+   "meta": {
+    "subjects": [
+     {
+      "entityId": "INS-EUR"
+     }
+    ],
+    "source": {
+     "dataset": "truefx:daily"
+    },
+    "validFromNs": "1759363200000000000",
+    "validUntilNs": "1759449600000000000",
+    "recordedAtNs": "1759449600000000000"
+   },
+   "open": {
+    "amount": {
+     "low": "11596",
+     "scale": 4
+    },
+    "instrumentId": "INS-USD"
+   },
+   "high": {
+    "amount": {
+     "low": "11617",
+     "scale": 4
+    },
+    "instrumentId": "INS-USD"
+   },
+   "low": {
+    "amount": {
+     "low": "11577",
+     "scale": 4
+    },
+    "instrumentId": "INS-USD"
+   },
+   "close": {
+    "amount": {
+     "low": "11590",
+     "scale": 4
+    },
+    "instrumentId": "INS-USD"
+   }
+  },
+  {
+   "meta": {
+    "subjects": [
+     {
+      "entityId": "INS-EUR"
+     }
+    ],
+    "source": {
+     "dataset": "truefx:daily"
+    },
+    "validFromNs": "1759449600000000000",
+    "validUntilNs": "1759536000000000000",
+    "recordedAtNs": "1759536000000000000"
+   },
+   "open": {
+    "amount": {
+     "low": "11590",
+     "scale": 4
+    },
+    "instrumentId": "INS-USD"
+   },
+   "high": {
+    "amount": {
+     "low": "11602",
+     "scale": 4
+    },
+    "instrumentId": "INS-USD"
+   },
+   "low": {
+    "amount": {
+     "low": "11528",
+     "scale": 4
+    },
+    "instrumentId": "INS-USD"
+   },
+   "close": {
+    "amount": {
+     "low": "11543",
+     "scale": 4
+    },
+    "instrumentId": "INS-USD"
+   }
+  },
+  {
+   "meta": {
+    "subjects": [
+     {
+      "entityId": "INS-EUR"
+     }
+    ],
+    "source": {
+     "dataset": "truefx:daily"
+    },
+    "validFromNs": "1759536000000000000",
+    "validUntilNs": "1759622400000000000",
+    "recordedAtNs": "1759622400000000000"
+   },
+   "open": {
+    "amount": {
+     "low": "11543",
+     "scale": 4
+    },
+    "instrumentId": "INS-USD"
+   },
+   "high": {
+    "amount": {
+     "low": "11574",
+     "scale": 4
+    },
+    "instrumentId": "INS-USD"
+   },
+   "low": {
+    "amount": {
+     "low": "11535",
+     "scale": 4
+    },
+    "instrumentId": "INS-USD"
+   },
+   "close": {
+    "amount": {
+     "low": "11553",
+     "scale": 4
+    },
+    "instrumentId": "INS-USD"
+   }
+  },
+  {
+   "meta": {
+    "subjects": [
+     {
+      "entityId": "INS-EUR"
+     }
+    ],
+    "source": {
+     "dataset": "truefx:daily"
+    },
+    "validFromNs": "1759622400000000000",
+    "validUntilNs": "1759708800000000000",
+    "recordedAtNs": "1759708800000000000"
+   },
+   "open": {
+    "amount": {
+     "low": "11553",
+     "scale": 4
+    },
+    "instrumentId": "INS-USD"
+   },
+   "high": {
+    "amount": {
+     "low": "11560",
+     "scale": 4
+    },
+    "instrumentId": "INS-USD"
+   },
+   "low": {
+    "amount": {
+     "low": "11534",
+     "scale": 4
+    },
+    "instrumentId": "INS-USD"
+   },
+   "close": {
+    "amount": {
+     "low": "11555",
+     "scale": 4
+    },
+    "instrumentId": "INS-USD"
+   }
+  },
+  {
+   "meta": {
+    "subjects": [
+     {
+      "entityId": "INS-EUR"
+     }
+    ],
+    "source": {
+     "dataset": "truefx:daily"
+    },
+    "validFromNs": "1759708800000000000",
+    "validUntilNs": "1759795200000000000",
+    "recordedAtNs": "1759795200000000000"
+   },
+   "open": {
+    "amount": {
+     "low": "11555",
+     "scale": 4
+    },
+    "instrumentId": "INS-USD"
+   },
+   "high": {
+    "amount": {
+     "low": "11567",
+     "scale": 4
+    },
+    "instrumentId": "INS-USD"
+   },
+   "low": {
+    "amount": {
+     "low": "11544",
+     "scale": 4
+    },
+    "instrumentId": "INS-USD"
+   },
+   "close": {
+    "amount": {
+     "low": "11556",
+     "scale": 4
+    },
+    "instrumentId": "INS-USD"
+   }
+  },
+  {
+   "meta": {
+    "subjects": [
+     {
+      "entityId": "INS-EUR"
+     }
+    ],
+    "source": {
+     "dataset": "truefx:daily"
+    },
+    "validFromNs": "1759795200000000000",
+    "validUntilNs": "1759881600000000000",
+    "recordedAtNs": "1759881600000000000"
+   },
+   "open": {
+    "amount": {
+     "low": "11556",
+     "scale": 4
+    },
+    "instrumentId": "INS-USD"
+   },
+   "high": {
+    "amount": {
+     "low": "11565",
+     "scale": 4
+    },
+    "instrumentId": "INS-USD"
+   },
+   "low": {
+    "amount": {
+     "low": "11489",
+     "scale": 4
+    },
+    "instrumentId": "INS-USD"
+   },
+   "close": {
+    "amount": {
+     "low": "11508",
+     "scale": 4
+    },
+    "instrumentId": "INS-USD"
+   }
+  },
+  {
+   "meta": {
+    "subjects": [
+     {
+      "entityId": "INS-EUR"
+     }
+    ],
+    "source": {
+     "dataset": "truefx:daily"
+    },
+    "validFromNs": "1759881600000000000",
+    "validUntilNs": "1759968000000000000",
+    "recordedAtNs": "1759968000000000000"
+   },
+   "open": {
+    "amount": {
+     "low": "11508",
+     "scale": 4
+    },
+    "instrumentId": "INS-USD"
+   },
+   "high": {
+    "amount": {
+     "low": "11523",
+     "scale": 4
+    },
+    "instrumentId": "INS-USD"
+   },
+   "low": {
+    "amount": {
+     "low": "11451",
+     "scale": 4
+    },
+    "instrumentId": "INS-USD"
+   },
+   "close": {
+    "amount": {
+     "low": "11461",
+     "scale": 4
+    },
+    "instrumentId": "INS-USD"
+   }
+  },
+  {
+   "meta": {
+    "subjects": [
+     {
+      "entityId": "INS-EUR"
+     }
+    ],
+    "source": {
+     "dataset": "truefx:daily"
+    },
+    "validFromNs": "1759968000000000000",
+    "validUntilNs": "1760054400000000000",
+    "recordedAtNs": "1760054400000000000"
+   },
+   "open": {
+    "amount": {
+     "low": "11461",
+     "scale": 4
+    },
+    "instrumentId": "INS-USD"
+   },
+   "high": {
+    "amount": {
+     "low": "11480",
+     "scale": 4
+    },
+    "instrumentId": "INS-USD"
+   },
+   "low": {
+    "amount": {
+     "low": "11408",
+     "scale": 4
+    },
+    "instrumentId": "INS-USD"
+   },
+   "close": {
+    "amount": {
+     "low": "11436",
+     "scale": 4
+    },
+    "instrumentId": "INS-USD"
+   }
+  },
+  {
+   "meta": {
+    "subjects": [
+     {
+      "entityId": "INS-EUR"
+     }
+    ],
+    "source": {
+     "dataset": "truefx:daily"
+    },
+    "validFromNs": "1760054400000000000",
+    "validUntilNs": "1760140800000000000",
+    "recordedAtNs": "1760140800000000000"
+   },
+   "open": {
+    "amount": {
+     "low": "11436",
+     "scale": 4
+    },
+    "instrumentId": "INS-USD"
+   },
+   "high": {
+    "amount": {
+     "low": "11457",
+     "scale": 4
+    },
+    "instrumentId": "INS-USD"
+   },
+   "low": {
+    "amount": {
+     "low": "11416",
+     "scale": 4
+    },
+    "instrumentId": "INS-USD"
+   },
+   "close": {
+    "amount": {
+     "low": "11422",
+     "scale": 4
+    },
+    "instrumentId": "INS-USD"
+   }
+  },
+  {
+   "meta": {
+    "subjects": [
+     {
+      "entityId": "INS-EUR"
+     }
+    ],
+    "source": {
+     "dataset": "truefx:daily"
+    },
+    "validFromNs": "1760140800000000000",
+    "validUntilNs": "1760227200000000000",
+    "recordedAtNs": "1760227200000000000"
+   },
+   "open": {
+    "amount": {
+     "low": "11422",
+     "scale": 4
+    },
+    "instrumentId": "INS-USD"
+   },
+   "high": {
+    "amount": {
+     "low": "11448",
+     "scale": 4
+    },
+    "instrumentId": "INS-USD"
+   },
+   "low": {
+    "amount": {
+     "low": "11412",
+     "scale": 4
+    },
+    "instrumentId": "INS-USD"
+   },
+   "close": {
+    "amount": {
+     "low": "11427",
+     "scale": 4
+    },
+    "instrumentId": "INS-USD"
+   }
+  },
+  {
+   "meta": {
+    "subjects": [
+     {
+      "entityId": "INS-EUR"
+     }
+    ],
+    "source": {
+     "dataset": "truefx:daily"
+    },
+    "validFromNs": "1760227200000000000",
+    "validUntilNs": "1760313600000000000",
+    "recordedAtNs": "1760313600000000000"
+   },
+   "open": {
+    "amount": {
+     "low": "11427",
+     "scale": 4
+    },
+    "instrumentId": "INS-USD"
+   },
+   "high": {
+    "amount": {
+     "low": "11453",
+     "scale": 4
+    },
+    "instrumentId": "INS-USD"
+   },
+   "low": {
+    "amount": {
+     "low": "11389",
+     "scale": 4
+    },
+    "instrumentId": "INS-USD"
+   },
+   "close": {
+    "amount": {
+     "low": "11423",
+     "scale": 4
+    },
+    "instrumentId": "INS-USD"
+   }
+  },
+  {
+   "meta": {
+    "subjects": [
+     {
+      "entityId": "INS-EUR"
+     }
+    ],
+    "source": {
+     "dataset": "truefx:daily"
+    },
+    "validFromNs": "1760313600000000000",
+    "validUntilNs": "1760400000000000000",
+    "recordedAtNs": "1760400000000000000"
+   },
+   "open": {
+    "amount": {
+     "low": "11423",
+     "scale": 4
+    },
+    "instrumentId": "INS-USD"
+   },
+   "high": {
+    "amount": {
+     "low": "11440",
+     "scale": 4
+    },
+    "instrumentId": "INS-USD"
+   },
+   "low": {
+    "amount": {
+     "low": "11411",
+     "scale": 4
+    },
+    "instrumentId": "INS-USD"
+   },
+   "close": {
+    "amount": {
+     "low": "11432",
+     "scale": 4
+    },
+    "instrumentId": "INS-USD"
+   }
+  },
+  {
+   "meta": {
+    "subjects": [
+     {
+      "entityId": "INS-EUR"
+     }
+    ],
+    "source": {
+     "dataset": "truefx:daily"
+    },
+    "validFromNs": "1760400000000000000",
+    "validUntilNs": "1760486400000000000",
+    "recordedAtNs": "1760486400000000000"
+   },
+   "open": {
+    "amount": {
+     "low": "11432",
+     "scale": 4
+    },
+    "instrumentId": "INS-USD"
+   },
+   "high": {
+    "amount": {
+     "low": "11449",
+     "scale": 4
+    },
+    "instrumentId": "INS-USD"
+   },
+   "low": {
+    "amount": {
+     "low": "11398",
+     "scale": 4
+    },
+    "instrumentId": "INS-USD"
+   },
+   "close": {
+    "amount": {
+     "low": "11413",
+     "scale": 4
+    },
+    "instrumentId": "INS-USD"
+   }
+  },
+  {
+   "meta": {
+    "subjects": [
+     {
+      "entityId": "INS-EUR"
+     }
+    ],
+    "source": {
+     "dataset": "truefx:daily"
+    },
+    "validFromNs": "1760486400000000000",
+    "validUntilNs": "1760572800000000000",
+    "recordedAtNs": "1760572800000000000"
+   },
+   "open": {
+    "amount": {
+     "low": "11413",
+     "scale": 4
+    },
+    "instrumentId": "INS-USD"
+   },
+   "high": {
+    "amount": {
+     "low": "11435",
+     "scale": 4
+    },
+    "instrumentId": "INS-USD"
+   },
+   "low": {
+    "amount": {
+     "low": "11408",
+     "scale": 4
+    },
+    "instrumentId": "INS-USD"
+   },
+   "close": {
+    "amount": {
+     "low": "11418",
+     "scale": 4
+    },
+    "instrumentId": "INS-USD"
+   }
+  },
+  {
+   "meta": {
+    "subjects": [
+     {
+      "entityId": "INS-EUR"
+     }
+    ],
+    "source": {
+     "dataset": "truefx:daily"
+    },
+    "validFromNs": "1760572800000000000",
+    "validUntilNs": "1760659200000000000",
+    "recordedAtNs": "1760659200000000000"
+   },
+   "open": {
+    "amount": {
+     "low": "11418",
+     "scale": 4
+    },
+    "instrumentId": "INS-USD"
+   },
+   "high": {
+    "amount": {
+     "low": "11429",
+     "scale": 4
+    },
+    "instrumentId": "INS-USD"
+   },
+   "low": {
+    "amount": {
+     "low": "11409",
+     "scale": 4
+    },
+    "instrumentId": "INS-USD"
+   },
+   "close": {
+    "amount": {
+     "low": "11423",
+     "scale": 4
+    },
+    "instrumentId": "INS-USD"
+   }
+  },
+  {
+   "meta": {
+    "subjects": [
+     {
+      "entityId": "INS-EUR"
+     }
+    ],
+    "source": {
+     "dataset": "truefx:daily"
+    },
+    "validFromNs": "1760659200000000000",
+    "validUntilNs": "1760745600000000000",
+    "recordedAtNs": "1760745600000000000"
+   },
+   "open": {
+    "amount": {
+     "low": "11423",
+     "scale": 4
+    },
+    "instrumentId": "INS-USD"
+   },
+   "high": {
+    "amount": {
+     "low": "11446",
+     "scale": 4
+    },
+    "instrumentId": "INS-USD"
+   },
+   "low": {
+    "amount": {
+     "low": "11392",
+     "scale": 4
+    },
+    "instrumentId": "INS-USD"
+   },
+   "close": {
+    "amount": {
+     "low": "11403",
+     "scale": 4
+    },
+    "instrumentId": "INS-USD"
+   }
+  },
+  {
+   "meta": {
+    "subjects": [
+     {
+      "entityId": "INS-EUR"
+     }
+    ],
+    "source": {
+     "dataset": "truefx:daily"
+    },
+    "validFromNs": "1760745600000000000",
+    "validUntilNs": "1760832000000000000",
+    "recordedAtNs": "1760832000000000000"
+   },
+   "open": {
+    "amount": {
+     "low": "11403",
+     "scale": 4
+    },
+    "instrumentId": "INS-USD"
+   },
+   "high": {
+    "amount": {
+     "low": "11450",
+     "scale": 4
+    },
+    "instrumentId": "INS-USD"
+   },
+   "low": {
+    "amount": {
+     "low": "11393",
+     "scale": 4
+    },
+    "instrumentId": "INS-USD"
+   },
+   "close": {
+    "amount": {
+     "low": "11440",
+     "scale": 4
+    },
+    "instrumentId": "INS-USD"
+   }
+  },
+  {
+   "meta": {
+    "subjects": [
+     {
+      "entityId": "INS-EUR"
+     }
+    ],
+    "source": {
+     "dataset": "truefx:daily"
+    },
+    "validFromNs": "1760832000000000000",
+    "validUntilNs": "1760918400000000000",
+    "recordedAtNs": "1760918400000000000"
+   },
+   "open": {
+    "amount": {
+     "low": "11440",
+     "scale": 4
+    },
+    "instrumentId": "INS-USD"
+   },
+   "high": {
+    "amount": {
+     "low": "11462",
+     "scale": 4
+    },
+    "instrumentId": "INS-USD"
+   },
+   "low": {
+    "amount": {
+     "low": "11413",
+     "scale": 4
+    },
+    "instrumentId": "INS-USD"
+   },
+   "close": {
+    "amount": {
+     "low": "11432",
+     "scale": 4
+    },
+    "instrumentId": "INS-USD"
+   }
+  },
+  {
+   "meta": {
+    "subjects": [
+     {
+      "entityId": "INS-EUR"
+     }
+    ],
+    "source": {
+     "dataset": "truefx:daily"
+    },
+    "validFromNs": "1760918400000000000",
+    "validUntilNs": "1761004800000000000",
+    "recordedAtNs": "1761004800000000000"
+   },
+   "open": {
+    "amount": {
+     "low": "11432",
+     "scale": 4
+    },
+    "instrumentId": "INS-USD"
+   },
+   "high": {
+    "amount": {
+     "low": "11447",
+     "scale": 4
+    },
+    "instrumentId": "INS-USD"
+   },
+   "low": {
+    "amount": {
+     "low": "11390",
+     "scale": 4
+    },
+    "instrumentId": "INS-USD"
+   },
+   "close": {
+    "amount": {
+     "low": "11400",
+     "scale": 4
+    },
+    "instrumentId": "INS-USD"
+   }
+  },
+  {
+   "meta": {
+    "subjects": [
+     {
+      "entityId": "INS-EUR"
+     }
+    ],
+    "source": {
+     "dataset": "truefx:daily"
+    },
     "validFromNs": "1761004800000000000",
     "validUntilNs": "1761091200000000000",
     "recordedAtNs": "1761091200000000000"

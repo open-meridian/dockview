@@ -4,10 +4,11 @@ to.
 
 **Demo data, marked as such.** Its answers come from fixtures/, written for
 these tests in the SDK 0.38.0 messages' JSON form: `list_orders.json` a
-`ListOrdersResult` (three orders, their placements and two fills on two
-accounts, ACC-A and ACC-B), `list_positions.json` a `ListPositionsResult`,
-and `list_bars.json` a `ListBarsResult` of thirty made-up daily bars of
-EUR/USD. None is a recording of a market or of anybody's book. The same
+`ListOrdersResult` (five orders in EUR/USD, GBP/USD and USD/JPY, their
+placements and four fills on two accounts, ACC-A and ACC-B),
+`list_positions.json` a `ListPositionsResult` (ACC-A's in the three pairs,
+ACC-B's in one), and `list_bars.json` a `ListBarsResult` of sixty made-up
+daily bars of EUR/USD. None is a recording of a market or of anybody's book. The same
 bars but the last are answered in GBP too, at three quarters of their USD
 figures, and a latest price of EUR in each, so a second pair has a chart of
 its own; `latest_dataset` names another dataset for the latest prices, as a
@@ -33,7 +34,7 @@ from meridian.suites import Recorder
 
 FIXTURES = Path(__file__).parent / "fixtures"
 DATASET = "truefx:daily"
-CASH = {"EUR": "INS-EUR", "USD": "INS-USD", "GBP": "INS-GBP"}
+CASH = {"EUR": "INS-EUR", "USD": "INS-USD", "GBP": "INS-GBP", "JPY": "INS-JPY"}
 #: The latest price of EUR in USD the stand-in answers, and its time.
 LATEST = "1.1534"
 LATEST_NS = 1_763_654_400_000_000_000  # 2025-11-20T16:00:00Z

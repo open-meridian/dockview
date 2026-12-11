@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.6
+
+- Added: clicking a row of the blotter or the positions charts its instrument; the picker and the watchlist follow. A row in a currency is charted against its price's currency, or the pair the watchlist holds it in.
+
 ## 0.3.5
 
 - Changed: the watchlist's prices, the chart's latest-price line and the positions update as each change is recorded. Where the dashboard serves no kit, they are read every 15 seconds.

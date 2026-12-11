@@ -27,6 +27,34 @@
     "sequence": "10",
     "previousSequence": "9"
    }
+  },
+  {
+   "accountId": "ACC-A",
+   "instrumentId": "INS-GBP",
+   "side": "HOLDING_SIDE_LONG",
+   "tradeDateQuantity": {
+    "low": "75000"
+   },
+   "settledQuantity": {},
+   "lastChange": {
+    "partition": "book-0",
+    "sequence": "17",
+    "previousSequence": "16"
+   }
+  },
+  {
+   "accountId": "ACC-A",
+   "instrumentId": "INS-USD",
+   "side": "HOLDING_SIDE_SHORT",
+   "tradeDateQuantity": {
+    "low": "120000"
+   },
+   "settledQuantity": {},
+   "lastChange": {
+    "partition": "book-0",
+    "sequence": "18",
+    "previousSequence": "17"
+   }
   }
  ]
 }

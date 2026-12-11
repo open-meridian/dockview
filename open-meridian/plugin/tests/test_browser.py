@@ -176,6 +176,51 @@ def test_watchlist_chart_picker_and_blotter() -> None:
         process.kill()
 
 
+def test_a_blotter_or_positions_row_clicked_charts_its_instrument_at_each_width() -> None:
+    """A row of the blotter or of the positions, clicked, picks its
+    instrument as the watchlist does: the picker, the watchlist and the
+    chart follow. An order, placement or fill in a currency is charted
+    against the currency of its price (GBP/USD); a position, by the pair the
+    watchlist holds it in (EUR/USD), else alone (USD). At each width the
+    page does not scroll sideways and fits the window."""
+    process, base = serve()
+    try:
+        with playwright.sync_playwright() as p:
+            browser = p.chromium.launch()
+            for width in WIDTHS:
+                page = browser.new_page(viewport={"width": width, "height": 860})
+                page.goto(base + "/")
+                page.locator("[data-chart='EUR/USD'] [data-last-bar]").wait_for(timeout=30_000)
+                for panel, instrument, picked in (
+                    ("blotter", "INS-GBP", "GBP/USD"),
+                    ("positions", "INS-EUR", "EUR/USD"),
+                    ("positions", "INS-USD", "USD"),
+                ):
+                    show(page, panel)
+                    row = page.locator(f"[data-panel={panel}] tbody tr[data-instrument='{instrument}']").first
+                    row.wait_for(timeout=30_000)
+                    row.click()
+                    # Where the layout tabs the panels, each is brought to
+                    # the front to be read.
+                    show(page, "chart")
+                    page.locator(f"[data-chart='{picked}']").wait_for(timeout=10_000)
+                    show(page, "picker")
+                    page.locator(f"[data-panel=picker] [data-picked='{picked}']").wait_for(timeout=10_000)
+                    show(page, "watchlist")
+                    page.locator(f"[data-panel=watchlist] tr[data-pair='{picked}'].active").wait_for(timeout=10_000)
+                    wide, room = sideways(page)
+                    assert wide <= room, f"{wide}px wide in {room}px at {width}, {picked} picked"
+                    tall, window = page.evaluate(
+                        "[document.documentElement.scrollHeight, document.documentElement.clientHeight]"
+                    )
+                    assert tall <= window, f"{tall}px tall in {window}px at {width}, {picked} picked"
+                shot(page, f"desk-row-picked-{width}")
+                page.close()
+            browser.close()
+    finally:
+        process.kill()
+
+
 def test_the_picker_finds_an_instrument_by_its_symbol_at_a_source_at_each_width() -> None:
     """TQQQ's record carries no ticker, only its sources' own symbols: the
     picker finds it, with no sideways scroll, at each width."""
@@ -345,7 +390,7 @@ def test_a_pair_added_in_the_watchlists_own_field_is_watched_and_charted_when_cl
             page = browser.new_page(viewport={"width": 1280, "height": 860})
             page.goto(base + "/")
             page.locator("[data-panel=watchlist] tr[data-pair='EUR/USD'] .price").wait_for(timeout=30_000)
-            usd = page.locator("[data-chart='EUR/USD'] [data-last-bar]")
+            usd = page.locator("[data-chart='EUR/USD'] [data-last-bar]:not([data-last-bar=''])")
             usd.wait_for(timeout=30_000)
             assert usd.get_attribute("data-last-bar") == "2025-11-19T00:00:00Z"
             # What the master holds nothing for is refused as the picker refuses it.
@@ -757,10 +802,10 @@ def test_the_watchlist_and_positions_follow_the_live_channel_and_poll_nothing() 
             page.wait_for_selector("[data-panel=positions] tbody tr", timeout=10_000)
             # A later price and a changed position, delivered to the views.
             tell(base, "price?amount=1.1600")
-            tell(base, "position?account=ACC-A&instrument=INS-USD&quantity=250")
+            tell(base, "position?account=ACC-A&instrument=INS-JPY&quantity=250")
             tell(base, "position?account=ACC-B&instrument=INS-USD&quantity=999")
             soon(page, f"document.querySelector(\"{QUOTE} .price\")?.innerText === '1.1600'")
-            soon(page, "document.querySelectorAll('[data-panel=positions] tbody tr').length === 2")
+            soon(page, "document.querySelectorAll('[data-panel=positions] tbody tr').length === 4")
             held = page.locator("[data-panel=positions] tbody").inner_text()
             assert "250" in held and "ACC-B" not in held and "999" not in held
             assert page.locator(CHART).get_attribute("data-latest-line") == "1.1600", "the chart's line follows too"
@@ -943,7 +988,7 @@ def test_the_wrapper_gone_for_ten_minutes_drops_the_stream_and_the_desk_is_curre
             assert "Refused" not in page.locator(".desk").inner_text()
             show(page, "positions")
             soon(page, "document.querySelectorAll('[data-panel=positions] .away').length === 1")
-            assert page.locator("[data-panel=positions] tbody tr").count() == 1, "the positions are kept"
+            assert page.locator("[data-panel=positions] tbody tr").count() == 3, "the positions are kept"
             shot(page, "desk-wrapper-gone")
             # Back, with a later price and a later bar: the stream opens again by itself.
             process, _ = serve(port=port, DESK_LATEST="1.1700", DESK_ADDED_BARS="1")
@@ -1431,8 +1476,8 @@ def test_a_listing_the_lake_does_not_answer_keeps_the_last_price_marks_the_gap_a
             assert page.locator(f"{QUOTE} .price").inner_text() == "1.1534", "the last price is kept"
             assert "Refused" not in page.locator("[data-panel=watchlist]").inner_text()
             # The book's changes wait on no dataset.
-            tell(base, "position?account=ACC-A&instrument=INS-USD&quantity=250")
-            soon(page, "document.querySelectorAll('[data-panel=positions] tbody tr').length === 2")
+            tell(base, "position?account=ACC-A&instrument=INS-JPY&quantity=250")
+            soon(page, "document.querySelectorAll('[data-panel=positions] tbody tr').length === 4")
             # The lake answers again: the gap goes, with no reload.
             tell(base, "listing?fails=0")
             tell(base, "price?amount=1.1600")
