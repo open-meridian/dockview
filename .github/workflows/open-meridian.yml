@@ -34,7 +34,7 @@ env:
   # open-meridian/opencode#1 and meridian-desktop pin them).
   MERIDIAN_CLI_VERSION: v0.1.65
   MERIDIAN_CLI_SHA256: 7be68f1a938dfa28d71a8940b7ed986dde6a4a1eb148e935c02ef556075b2470
-  CHART_VERSION: 0.1.804
+  CHART_VERSION: 0.1.812
   K3S_IMAGE: rancher/k3s:v1.36.5-k3s1
   K3D_VERSION: v5.9.0
   K3D_SHA256: 06d8f25bc3a971c4eb29e0ff08429b180402db0f4dec838c9eac427e296800a0
