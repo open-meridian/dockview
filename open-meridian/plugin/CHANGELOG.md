@@ -2,7 +2,7 @@
 
 ## 0.3.6
 
-- Added: clicking a row of the blotter or the positions charts its instrument; the picker and the watchlist follow. A row in a currency is charted against its price's currency, or the pair the watchlist holds it in.
+- Added: clicking a row of the blotter or the positions charts its instrument; the picker and the watchlist follow.
 - Changed: the blotter and the positions name each row's instrument as it is charted (EUR/USD), its ID on hover.
 - Changed: the desk's header says it shows the orders in the deployment's book and places none.
 
