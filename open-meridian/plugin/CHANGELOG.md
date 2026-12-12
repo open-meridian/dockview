@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.3.6
+
+- Added: clicking a row of the blotter or the positions charts its instrument; the picker and the watchlist follow.
+- Changed: the blotter and the positions name each row's instrument as it is charted (EUR/USD), its ID on hover.
+- Changed: the desk's header says it shows the orders in the deployment's book and places none.
+
 ## 0.3.5
 
 - Changed: the watchlist's prices, the chart's latest-price line and the positions update as each change is recorded. Where the dashboard serves no kit, they are read every 15 seconds.

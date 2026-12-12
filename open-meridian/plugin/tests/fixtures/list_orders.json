@@ -16,7 +16,7 @@
     },
     "currencyCode": "USD"
    },
-   "receivedAtNs": "1763650800000000000",
+   "receivedAtNs": "1796742000000000000",
    "status": {
     "state": "ORDER_STATE_FILLED"
    },
@@ -42,7 +42,7 @@
     },
     "currencyCode": "USD"
    },
-   "receivedAtNs": "1763652600000000000",
+   "receivedAtNs": "1796743800000000000",
    "status": {
     "state": "ORDER_STATE_WORKING"
    },
@@ -68,7 +68,7 @@
     },
     "currencyCode": "USD"
    },
-   "receivedAtNs": "1763651400000000000",
+   "receivedAtNs": "1796742600000000000",
    "status": {
     "state": "ORDER_STATE_WORKING"
    },
@@ -77,13 +77,65 @@
     "sequence": "8",
     "previousSequence": "7"
    }
+  },
+  {
+   "orderId": "ORD-A3",
+   "accountId": "ACC-A",
+   "instrumentId": "INS-GBP",
+   "side": "SIDE_BUY",
+   "quantity": {
+    "low": "75000"
+   },
+   "orderType": "ORDER_TYPE_LIMIT",
+   "limitPrice": {
+    "amount": {
+     "low": "13120",
+     "scale": 4
+    },
+    "currencyCode": "USD"
+   },
+   "receivedAtNs": "1796739000000000000",
+   "status": {
+    "state": "ORDER_STATE_FILLED"
+   },
+   "lastChange": {
+    "partition": "book-0",
+    "sequence": "11",
+    "previousSequence": "10"
+   }
+  },
+  {
+   "orderId": "ORD-A4",
+   "accountId": "ACC-A",
+   "instrumentId": "INS-USD",
+   "side": "SIDE_SELL",
+   "quantity": {
+    "low": "200000"
+   },
+   "orderType": "ORDER_TYPE_LIMIT",
+   "limitPrice": {
+    "amount": {
+     "low": "15540",
+     "scale": 2
+    },
+    "currencyCode": "JPY"
+   },
+   "receivedAtNs": "1796740800000000000",
+   "status": {
+    "state": "ORDER_STATE_WORKING"
+   },
+   "lastChange": {
+    "partition": "book-0",
+    "sequence": "14",
+    "previousSequence": "13"
+   }
   }
  ],
  "watermark": {
   "partitions": [
    {
     "partition": "book-0",
-    "sequence": "10"
+    "sequence": "18"
    }
   ]
  },
@@ -102,7 +154,7 @@
     },
     "currencyCode": "USD"
    },
-   "routedAtNs": "1763650860000000000",
+   "routedAtNs": "1796742060000000000",
    "status": {
     "state": "PLACEMENT_STATE_FILLED"
    },
@@ -126,7 +178,7 @@
     },
     "currencyCode": "USD"
    },
-   "routedAtNs": "1763652660000000000",
+   "routedAtNs": "1796743860000000000",
    "status": {
     "state": "PLACEMENT_STATE_WORKING"
    },
@@ -150,7 +202,7 @@
     },
     "currencyCode": "USD"
    },
-   "routedAtNs": "1763651460000000000",
+   "routedAtNs": "1796742660000000000",
    "status": {
     "state": "PLACEMENT_STATE_WORKING"
    },
@@ -158,6 +210,54 @@
     "partition": "book-0",
     "sequence": "9",
     "previousSequence": "8"
+   }
+  },
+  {
+   "placementId": "PLC-A3",
+   "orderId": "ORD-A3",
+   "accountId": "ACC-A",
+   "quantity": {
+    "low": "75000"
+   },
+   "limitPrice": {
+    "amount": {
+     "low": "13120",
+     "scale": 4
+    },
+    "currencyCode": "USD"
+   },
+   "routedAtNs": "1796739060000000000",
+   "status": {
+    "state": "PLACEMENT_STATE_FILLED"
+   },
+   "lastChange": {
+    "partition": "book-0",
+    "sequence": "12",
+    "previousSequence": "11"
+   }
+  },
+  {
+   "placementId": "PLC-A4",
+   "orderId": "ORD-A4",
+   "accountId": "ACC-A",
+   "quantity": {
+    "low": "200000"
+   },
+   "limitPrice": {
+    "amount": {
+     "low": "15540",
+     "scale": 2
+    },
+    "currencyCode": "JPY"
+   },
+   "routedAtNs": "1796740860000000000",
+   "status": {
+    "state": "PLACEMENT_STATE_WORKING"
+   },
+   "lastChange": {
+    "partition": "book-0",
+    "sequence": "15",
+    "previousSequence": "14"
    }
   }
  ],
@@ -179,8 +279,8 @@
     },
     "currencyCode": "USD"
    },
-   "tradeTimeNs": "1763650920000000000",
-   "tradeDate": "2025-11-20",
+   "tradeTimeNs": "1796742120000000000",
+   "tradeDate": "2026-12-08",
    "lastChange": {
     "partition": "book-0",
     "sequence": "5",
@@ -205,12 +305,64 @@
     },
     "currencyCode": "USD"
    },
-   "tradeTimeNs": "1763651520000000000",
-   "tradeDate": "2025-11-20",
+   "tradeTimeNs": "1796742720000000000",
+   "tradeDate": "2026-12-08",
    "lastChange": {
     "partition": "book-0",
     "sequence": "10",
     "previousSequence": "9"
+   },
+   "state": "EXECUTION_STATE_MATCHED"
+  },
+  {
+   "executionId": "EXE-A3",
+   "orderId": "ORD-A3",
+   "placementId": "PLC-A3",
+   "accountId": "ACC-A",
+   "instrumentId": "INS-GBP",
+   "side": "SIDE_BUY",
+   "quantity": {
+    "low": "75000"
+   },
+   "price": {
+    "amount": {
+     "low": "13118",
+     "scale": 4
+    },
+    "currencyCode": "USD"
+   },
+   "tradeTimeNs": "1796739120000000000",
+   "tradeDate": "2026-12-08",
+   "lastChange": {
+    "partition": "book-0",
+    "sequence": "13",
+    "previousSequence": "12"
+   },
+   "state": "EXECUTION_STATE_MATCHED"
+  },
+  {
+   "executionId": "EXE-A4",
+   "orderId": "ORD-A4",
+   "placementId": "PLC-A4",
+   "accountId": "ACC-A",
+   "instrumentId": "INS-USD",
+   "side": "SIDE_SELL",
+   "quantity": {
+    "low": "120000"
+   },
+   "price": {
+    "amount": {
+     "low": "15542",
+     "scale": 2
+    },
+    "currencyCode": "JPY"
+   },
+   "tradeTimeNs": "1796740980000000000",
+   "tradeDate": "2026-12-08",
+   "lastChange": {
+    "partition": "book-0",
+    "sequence": "16",
+    "previousSequence": "15"
    },
    "state": "EXECUTION_STATE_MATCHED"
   }

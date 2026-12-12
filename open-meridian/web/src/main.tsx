@@ -71,7 +71,7 @@ function Desk() {
     <div className="desk">
       <nav className="desk-bar" aria-label="Layout">
         <span className="desk-title">Desk</span>
-        <span className="desk-note">Read-only: orders are not placed here.</span>
+        <span className="desk-note">Shows the orders in the deployment's book; places none.</span>
         <span className="desk-actions">
           <button
             type="button"

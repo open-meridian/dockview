@@ -69,7 +69,12 @@ export function nameOf(pair: Pair): string {
 const rowKey = (r: Row) => `${r.kind}:${r.id}`;
 
 export function Blotter() {
+  const { watched } = useDesk();
   const [rows, setRows] = useState<Row[]>([]);
+  const named = useNames(
+    rows.map((r) => [r.instrument, quoteOf(r.price)]),
+    watched,
+  );
   const accounts = useAccounts();
   const [problem, setProblem] = useState('');
   const [gap, setGap] = useState<Gap | null>(null);
@@ -158,12 +163,21 @@ export function Blotter() {
             </thead>
             <tbody>
               {rows.map((r) => (
-                <tr key={rowKey(r)} data-kind={r.kind}>
+                <tr
+                  key={rowKey(r)}
+                  data-kind={r.kind}
+                  data-instrument={r.instrument}
+                  className="pickable"
+                  title="Chart its instrument"
+                  onClick={() => void chartRow(r.instrument, quoteOf(r.price), watched)}
+                >
                   <td>{r.at}</td>
                   <td>{r.kind}</td>
                   <td>{r.id}</td>
                   <td>{r.account}</td>
-                  <td>{r.instrument}</td>
+                  <td className="instrument" title={r.instrument}>
+                    {named(r.instrument, quoteOf(r.price))}
+                  </td>
                   <td className={r.side.startsWith('buy') ? 'buy' : r.side ? 'sell' : ''}>{r.side}</td>
                   <td className="num">{r.quantity}</td>
                   <td className="num">{r.price}</td>
@@ -182,7 +196,12 @@ export function Blotter() {
 export function Positions() {
   // From the live channel: the book's changes on the person's accounts.
   const feed = useFeed();
+  const { watched } = useDesk();
   const rows = feed.read ? positions(feed.values) : null;
+  const named = useNames(
+    (rows ?? []).map((h) => [h.instrument, '']),
+    watched,
+  );
   return (
     <section className="panel" data-panel="positions">
       <header className="panel-head">
@@ -206,9 +225,17 @@ export function Positions() {
             </thead>
             <tbody>
               {rows.map((h) => (
-                <tr key={`${h.account}:${h.instrument}`}>
+                <tr
+                  key={`${h.account}:${h.instrument}`}
+                  data-instrument={h.instrument}
+                  className="pickable"
+                  title="Chart its instrument"
+                  onClick={() => void chartRow(h.instrument, '', watched)}
+                >
                   <td>{h.account}</td>
-                  <td>{h.instrument}</td>
+                  <td className="instrument" title={h.instrument}>
+                    {named(h.instrument, '')}
+                  </td>
                   <td>{h.side}</td>
                   <td className="num">{h.quantity}</td>
                   <td className="num">{h.settled}</td>
@@ -226,7 +253,7 @@ export function Positions() {
 /** Looks a code, a pair, a FIGI, an ISIN, a ticker or an ID up in the
  * deployment's master, for the picker and the watchlist's add field alike:
  * the pair found, or what to say instead. */
-async function lookUp(query: string): Promise<{ found?: Pair; said: string; unanswered?: boolean }> {
+async function lookUp(query: string, quiet = false): Promise<{ found?: Pair; said: string; unanswered?: boolean }> {
   const answer = await read<{ found: Pair | null; missing?: string }>('lookup', { q: query });
   if (answer.state === 'refused') return { said: answer.why };
   if (answer.state !== 'ok') {
@@ -234,10 +261,97 @@ async function lookUp(query: string): Promise<{ found?: Pair; said: string; unan
   }
   if (!answer.data.found) {
     const missing = answer.data.missing ?? '';
-    sayMissing(missing);
+    if (!quiet) sayMissing(missing);
     return { said: `The deployment's master holds nothing for ${query.trim()}.${missing ? ` ${missing}` : ''}` };
   }
   return { found: answer.data.found, said: '' };
+}
+
+/** The currency a blotter row's price is in: its last word, a code. */
+function quoteOf(price: string): string {
+  const code = price.trim().split(/\s+/).pop() ?? '';
+  return /^[A-Z]{3}$/.test(code) ? code : '';
+}
+
+/** The pair the watchlist holds a row's instrument in, against `quote`
+ * where one is given. */
+function heldPair(instrument: string, quote: string, watched: Pair[]): Pair | undefined {
+  return watched.find((p) => p.base === instrument && p.quote && (!quote || p.label.endsWith(`/${quote}`)));
+}
+
+/** The pair a blotter or positions row's instrument is charted as, where
+ * the watchlist holds none: for a currency, the pair of its code and
+ * `quote`, or its code alone; else the instrument by its ID. `unanswered`
+ * where a lookup had no answer. */
+async function pairOf(instrument: string, quote: string, quiet = false): Promise<{ pair?: Pair; unanswered?: boolean }> {
+  const { found, unanswered } = await lookUp(instrument, quiet);
+  if (!found) return { unanswered };
+  const code = codeOf(found);
+  if (code) {
+    const named = await lookUp(quote && quote !== code ? `${code}/${quote}` : code, quiet);
+    if (named.found) return { pair: named.found };
+    if (named.unanswered) return { pair: found, unanswered: true };
+  }
+  return { pair: found };
+}
+
+/** A currency's ISO 4217 code, from its identifiers. */
+const codeOf = (pair: Pair): string | undefined =>
+  pair.identifiers.find((each) => each.startsWith('iso4217:'))?.slice('iso4217:'.length);
+
+/** Charts the instrument of a blotter or positions row, as the watchlist's
+ * pick does: a pair the watchlist holds it in, else as `pairOf` finds it.
+ * Nothing is placed or changed. */
+async function chartRow(instrument: string, quote: string, watched: Pair[]): Promise<void> {
+  const pair = heldPair(instrument, quote, watched) ?? (await pairOf(instrument, quote)).pair;
+  if (pair) pick(pair);
+}
+
+/** What a row names its instrument by: the pair it charts as (EUR/USD), a
+ * currency by its code, anything else as `nameOf` names it. */
+function rowName(pair: Pair): string {
+  if (pair.quote) return pair.label;
+  return codeOf(pair) ?? nameOf(pair);
+}
+
+/** The names found for rows' instruments, by instrument and quote, kept for
+ * the page's life; and when each was last asked for. */
+const names = new Map<string, string>();
+const asked = new Map<string, number>();
+/** How long after a lookup with no answer a name is asked for again. */
+const ASK_AGAIN_MS = 60_000;
+
+/** Names each row's instrument as a click on the row charts it (`rowName`),
+ * the record's ID until the name is found. A name the watchlist holds is
+ * known at once; any other is looked up once, quietly. */
+function useNames(rows: [string, string][], watched: Pair[]): (instrument: string, quote: string) => string {
+  const [, found] = useState(0);
+  const key = (instrument: string, quote: string) => `${instrument} ${quote}`;
+  const wanted = [
+    ...new Set(
+      rows.filter(([instrument, quote]) => !heldPair(instrument, quote, watched)).map(([i, q]) => key(i, q)),
+    ),
+  ]
+    .filter((each) => !names.has(each))
+    .join('|');
+  useEffect(() => {
+    if (!wanted) return;
+    for (const each of wanted.split('|')) {
+      const last = asked.get(each);
+      if (last !== undefined && Date.now() - last < ASK_AGAIN_MS) continue;
+      asked.set(each, Date.now());
+      const [instrument, quote] = each.split(' ');
+      void pairOf(instrument, quote ?? '', true).then(({ pair, unanswered }) => {
+        if (unanswered) return;
+        names.set(each, pair ? rowName(pair) : instrument);
+        found((n) => n + 1);
+      });
+    }
+  }, [wanted]);
+  return (instrument, quote) => {
+    const held = heldPair(instrument, quote, watched);
+    return held ? held.label : (names.get(key(instrument, quote)) ?? instrument);
+  };
 }
 
 function Quote({ pair, active }: { pair: Pair; active: boolean }) {
